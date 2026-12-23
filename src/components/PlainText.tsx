@@ -1,5 +1,17 @@
 import Link from "next/link";
-import { achievements, channelOf, channels, experience, log, me, parentOf, pathOf, projects } from "@/content";
+import {
+  achievements,
+  channelOf,
+  channels,
+  experience,
+  log,
+  me,
+  parentOf,
+  pathOf,
+  projects,
+  type Achievement,
+  type Photo,
+} from "@/content";
 
 /**
  * The real document. Search engines, screen readers and the text version read
@@ -7,73 +19,137 @@ import { achievements, channelOf, channels, experience, log, me, parentOf, pathO
  */
 export function PlainText({ path }: { path: string }) {
   const channel = channelOf(path);
-  const project = projects.find((p) => path === `/projects/${p.slug}`);
-  const achievement = achievements.find((a) => path === `/achievements/${a.slug}`);
-  const nextAchievement =
-    achievement && achievements[(achievements.indexOf(achievement) + 1) % achievements.length];
   const parent = parentOf(path);
-  const next = project
-    ? projects[(projects.indexOf(project) + 1) % projects.length]
-    : undefined;
+
+  const nav = (
+    <nav aria-label="Channels" className={channel ? "nav-section" : "nav-home"}>
+      {channel > 0 && (
+        <>
+          <Link href="/" className="brand only-text">
+            {me.name}
+          </Link>
+          <Link href={parent.href} className="only-tv">
+            {parent.label}
+          </Link>
+        </>
+      )}
+      {channels.map((c, i) => (
+        <Link
+          key={c.slug}
+          href={`/${c.slug}`}
+          className="nav-channel"
+          aria-current={channel === i + 1 ? "page" : undefined}
+        >
+          {c.label}
+        </Link>
+      ))}
+    </nav>
+  );
+  const main = (
+    <main>
+      <Page path={path} channel={channel} />
+    </main>
+  );
+
+  // The home page introduces Calvin first, then offers the channels.
+  return channel ? (
+    <>
+      {nav}
+      {main}
+    </>
+  ) : (
+    <>
+      {main}
+      {nav}
+    </>
+  );
+}
+
+function Page({ path, channel }: { path: string; channel: number }) {
+  const project = projects.find((p) => path === `/projects/${p.slug}`);
+  if (project) {
+    const next = projects[(projects.indexOf(project) + 1) % projects.length];
+    return (
+      <>
+        <h1>{project.name}</h1>
+        <p className="award">{project.award}</p>
+        <p className="lead">{project.what}</p>
+        <Facts rows={project.facts} />
+        {project.credit && <p className="note">{project.credit}</p>}
+        <div className="rows">
+          <a href={project.href}>
+            <span>Code</span> <span>GitHub</span>
+          </a>
+          <Next href={`/projects/${next.slug}`} label={next.name} />
+        </div>
+      </>
+    );
+  }
+
+  const achievement = achievements.find((a) => path === `/achievements/${a.slug}`);
+  if (achievement) {
+    const next = achievements[(achievements.indexOf(achievement) + 1) % achievements.length];
+    return (
+      <>
+        <h1 className="long">{achievement.title}</h1>
+        <p className="placing">
+          <Rank rank={achievement.rank} long /> <span>{achievement.when}</span>
+        </p>
+        {achievement.photos.length > 0 && (
+          <div className="photos">
+            {achievement.photos.map((p) => (
+              <Picture key={p.src} photo={p} grow />
+            ))}
+          </div>
+        )}
+        {achievement.story.map((p) => (
+          <p key={p}>{p}</p>
+        ))}
+        <div className="rows">
+          <Next href={`/achievements/${next.slug}`} label={next.title} />
+        </div>
+      </>
+    );
+  }
 
   return (
     <>
-      <nav aria-label="Channels" className={channel ? "nav-section" : undefined}>
-        {channel > 0 && <Link href={parent.href}>{parent.label}</Link>}
-        {channels.map((c, i) => (
-          <Link
-            key={c.slug}
-            href={`/${c.slug}`}
-            className="nav-channel"
-            aria-current={channel === i + 1 ? "page" : undefined}
-          >
-            {c.label}
-          </Link>
-        ))}
-      </nav>
-      <main>
-        {project ? (
-          <>
-            <h1>{project.name}</h1>
-            <p className="award">{project.award}</p>
-            <p>{project.what}</p>
-            <Facts rows={project.facts} />
-            {project.credit && <p>{project.credit}</p>}
-            <p>
-              <a href={project.href}>View on GitHub</a>
-            </p>
-            {next && (
-              <p>
-                <Link href={`/projects/${next.slug}`}>Next: {next.name}</Link>
-              </p>
-            )}
-          </>
-        ) : achievement && nextAchievement ? (
-          <>
-            <h1>{achievement.title}</h1>
-            <p className="award">
-              {achievement.rank === "star" ? "★" : `${achievement.rank} place,`} {achievement.when}
-            </p>
-            {achievement.story.map((p) => (
-              <p key={p}>{p}</p>
-            ))}
-            {achievement.photos.map((p) => (
-              <img key={p.src} src={p.src} width={p.w} height={p.h} alt={p.alt} loading="lazy" />
-            ))}
-            <p>
-              <Link href={`/achievements/${nextAchievement.slug}`}>Next: {nextAchievement.title}</Link>
-            </p>
-          </>
-        ) : (
-          <Section channel={channel} />
-        )}
-        {channel > 0 && !project && !achievement && channel < channels.length && (
-          <p>
-            <Link href={pathOf(channel + 1)}>Next: {channels[channel].label}</Link>
-          </p>
-        )}
-      </main>
+      <Section channel={channel} />
+      {channel > 0 && channel < channels.length && (
+        <div className="rows">
+          <Next href={pathOf(channel + 1)} label={channels[channel].label} />
+        </div>
+      )}
     </>
+  );
+}
+
+function Next({ href, label }: { href: string; label: string }) {
+  return (
+    <Link href={href}>
+      <span>Next</span> <span>{label}</span>
+    </Link>
+  );
+}
+
+function Rank({ rank, long = false }: { rank: Achievement["rank"]; long?: boolean }) {
+  return (
+    <span className="rank" data-rank={rank}>
+      {rank === "star" ? "★" : long ? `${rank} place` : rank}
+    </span>
+  );
+}
+
+function Picture({ photo, grow = false, className }: { photo: Photo; grow?: boolean; className?: string }) {
+  const { src, w, h, alt } = photo;
+  // Photos in a row grow in proportion to their shape, so they end up one height.
+  const style = grow ? { flex: `${(w / h).toFixed(3)} 1 ${Math.round((w / h) * 200)}px` } : undefined;
+  return (
+    // The frame is what the layout sizes. The image only fills its width, so it can't be stretched.
+    <div className={className} style={style}>
+      {/* Already sized and compressed, and the TV loads the same file. */}
+      <img src={src} width={w} height={h} alt={alt} loading="lazy" />
+    </div>
   );
 }
 
@@ -81,7 +157,7 @@ function Facts({ rows }: { rows: [string, string][] }) {
   return (
     <dl>
       {rows.map(([k, v]) => (
-        <div key={k}>
+        <div key={k + v}>
           <dt>{k}</dt>
           <dd>{v}</dd>
         </div>
@@ -96,20 +172,19 @@ function Section({ channel }: { channel: number }) {
       return (
         <>
           <h1>Me</h1>
-          {[me.banner, me.portrait].map((p) => (
-            <img key={p.src} src={p.src} width={p.w} height={p.h} alt={p.alt} loading="lazy" />
-          ))}
-          <p>{me.bio}</p>
+          <Picture photo={me.banner} className="banner" />
+          <div className="intro">
+            <p className="lead">{me.bio}</p>
+            <Picture photo={me.portrait} className="portrait" />
+          </div>
           <Facts rows={me.facts} />
-          <ul>
+          <div className="rows">
             {me.links.map((l) => (
-              <li key={l.href}>
-                <a href={l.href}>
-                  {l.label}: {l.value}
-                </a>
-              </li>
+              <a key={l.href} href={l.href}>
+                <span>{l.label}</span> <span>{l.value}</span>
+              </a>
             ))}
-          </ul>
+          </div>
         </>
       );
     case 2:
@@ -117,12 +192,13 @@ function Section({ channel }: { channel: number }) {
         <>
           <h1>Experience</h1>
           {experience.map((e) => (
-            <section key={e.role}>
-              <h2>{e.role}</h2>
-              <p>
-                {e.org}, {e.when}
-              </p>
-              <p>{e.what}</p>
+            <section key={e.role} className="job">
+              <p className="when">{e.when}</p>
+              <div>
+                <h2>{e.role}</h2>
+                <p className="note">{e.org}</p>
+                <p>{e.what}</p>
+              </div>
             </section>
           ))}
         </>
@@ -132,7 +208,7 @@ function Section({ channel }: { channel: number }) {
         <>
           <h1>Projects</h1>
           {projects.map((p) => (
-            <section key={p.slug}>
+            <section key={p.slug} className="project">
               <h2>
                 <Link href={`/projects/${p.slug}`}>{p.name}</Link>
               </h2>
@@ -146,13 +222,12 @@ function Section({ channel }: { channel: number }) {
       return (
         <>
           <h1>Achievements</h1>
-          <ul>
+          <ul className="wins">
             {achievements.map((a) => (
               <li key={a.slug}>
                 <Link href={`/achievements/${a.slug}`}>
-                  {a.rank === "star" ? "★" : a.rank} {a.title}
+                  <Rank rank={a.rank} /> <span>{a.title}</span> <span className="when">{a.when}</span>
                 </Link>
-                , {a.when}
               </li>
             ))}
           </ul>
@@ -169,7 +244,7 @@ function Section({ channel }: { channel: number }) {
       return (
         <>
           <h1>{me.name}</h1>
-          <p>{me.bio}</p>
+          <p className="lead">{me.bio}</p>
         </>
       );
   }
