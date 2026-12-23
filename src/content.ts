@@ -13,6 +13,7 @@ export const me = {
   links: [
     { label: "Email", value: "calvinthewu@gmail.com", href: "mailto:calvinthewu@gmail.com" },
     { label: "GitHub", value: "5calvinw", href: "https://github.com/5calvinw" },
+    { label: "Instagram", value: "@5calvinw", href: "https://www.instagram.com/5calvinw/" },
     { label: "LinkedIn", value: "calvin-wu", href: "https://www.linkedin.com/in/calvin-wu-a9aa0b270/" },
   ],
 };
@@ -21,7 +22,7 @@ export const experience = [
   {
     when: "Nov 2026 to now",
     role: "Front-end Engineer Intern",
-    org: "Ultimate (remote)",
+    org: "Coding Studios (remote)",
     what: "In progress.",
   },
   {
@@ -86,29 +87,40 @@ export const projects: Project[] = [
   },
 ];
 
-export const achievements = [
-  { rank: "1st", title: "GDGoC ITB STACK 2026", when: "Dec 2026" },
-  { rank: "1st", title: "IT Fest UNW Web Development", when: "Oct 2026" },
-  {
-    rank: "Best",
-    title: "Best of Best & Best Software Engineering Project, BINUS Computer Science Festival",
-    when: "Sep 2026",
-  },
-  { rank: "1st", title: "BISA.AI Agentic AI Competition", when: "Sep 2026" },
-  { rank: "1st", title: "FTI Festival Web Development", when: "Sep 2026" },
-  { rank: "3rd", title: "itechnocup.id Web Development", when: "Sep 2026" },
-  { rank: "2nd", title: "I/O Fest Web Development", when: "Jun 2026" },
-  { rank: "2nd", title: "Study2Challenge Hackathon", when: "Oct 2025" },
-  { rank: "Dean's", title: "Dean's List, BINUS School of Computer Science", when: "Dec 2025" },
-  { rank: "3.97", title: "GPA out of 4.00", when: "" },
-  { rank: "Gold", title: "Gold Medal, World Mathematics Invitational", when: "2023" },
-  { rank: "Final", title: "Grand Finalist, Indonesia Team Physics Olympiad", when: "2023" },
+export type Achievement = {
+  slug: string;
+  /** "star" draws a star, for honours without a podium place. */
+  rank: "1st" | "2nd" | "3rd" | "star";
+  title: string;
+  when: string;
+  /** One string per paragraph. */
+  story: string[];
+  /** One caption per photo. Placeholders are drawn until there are real ones. */
+  photos: string[];
+};
+
+// Placeholders: give an achievement its own `story` and `photos` to replace them.
+const story = ["Story coming soon."];
+const photos = ["Photo coming soon", "Photo coming soon"];
+
+export const achievements: Achievement[] = [
+  { slug: "stack-2026", rank: "1st", title: "GDGoC ITB STACK 2026", when: "Dec 2026", story, photos },
+  { slug: "it-fest-unw", rank: "1st", title: "IT Fest UNW Web Development", when: "Oct 2026", story, photos },
+  { slug: "binus-cs-festival", rank: "star", title: "Best of Best & Best Software Engineering Project, BINUS Computer Science Festival", when: "Sep 2026", story, photos },
+  { slug: "bisa-ai", rank: "1st", title: "BISA.AI Agentic AI Competition", when: "Sep 2026", story, photos },
+  { slug: "fti-festival", rank: "1st", title: "FTI Festival Web Development", when: "Sep 2026", story, photos },
+  { slug: "itechnocup", rank: "3rd", title: "itechnocup.id Web Development", when: "Sep 2026", story, photos },
+  { slug: "io-fest", rank: "2nd", title: "I/O Fest Web Development", when: "Jun 2026", story, photos },
+  { slug: "study2challenge", rank: "2nd", title: "Study2Challenge Hackathon", when: "Oct 2025", story, photos },
+  { slug: "deans-list", rank: "star", title: "Dean's List, BINUS School of Computer Science", when: "Dec 2025", story, photos },
+  { slug: "wmi", rank: "star", title: "Gold Medal, World Mathematics Invitational National Stage", when: "2023", story, photos },
+  { slug: "physics-olympiad", rank: "star", title: "Grand Finalist, Indonesia Team Physics Olympiad", when: "2023", story, photos },
 ];
 
 export const log = [
   { when: "2026.12", what: "Won STACK 2026 with Lighthouse." },
   { when: "2026.12", what: "Wrapped up Fabrica, a fabric defect detector for my computer vision class." },
-  { when: "2026.11", what: "Started at Ultimate as a front-end intern." },
+  { when: "2026.11", what: "Started at Coding Studios as a front-end intern." },
   { when: "2026.10", what: "Won IT Fest UNW with Omori Web." },
   { when: "2026.09", what: "Four awards in one month, including two first places." },
   { when: "2026.06", what: "2nd place at I/O Fest with LaporPak." },
@@ -132,4 +144,10 @@ export function pathOf(channel: number) {
   const n = channels.length + 1;
   const i = ((channel % n) + n) % n;
   return i === 0 ? "/" : `/${channels[i - 1].slug}`;
+}
+
+/** Where "back" leads: project and achievement pages return to their list. */
+export function parentOf(path: string) {
+  const channel = channels.find((c) => path.startsWith(`/${c.slug}/`));
+  return channel ? { href: `/${channel.slug}`, label: channel.label } : { href: "/", label: "Menu" };
 }

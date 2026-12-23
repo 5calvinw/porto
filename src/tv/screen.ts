@@ -1,8 +1,9 @@
 // Draws what is on the TV: a 2D canvas that becomes the screen texture.
 // Coordinates are logical pixels; `u` scales type down on small layouts.
 
-import { achievements, channelOf, channels, experience, log, me, pathOf, projects } from "../content";
-import { drawSprite, SPRITE_H, SPRITE_W } from "./sprites";
+import { achievements, channelOf, channels, experience, log, me, parentOf, pathOf, projects } from "../content";
+import type { Achievement } from "../content";
+import { drawPhoto, drawSprite, SPRITE_H, SPRITE_W } from "./sprites";
 
 export type Layout = {
   name: "wide" | "short" | "tall";
@@ -37,6 +38,7 @@ const C = {
   line: "#4a4a4b",
   osd: "#7dffa8",
   gold: "#ffc65c",
+  goldInk: "#6b4300",
   ink: "#19191a",
 };
 
@@ -86,7 +88,7 @@ export class Screen {
 
   /** Menus move a highlight with the arrow keys; everything else scrolls. */
   get isList() {
-    return this.path === "/" || this.path === "/projects";
+    return this.path === "/" || this.path === "/projects" || this.path === "/achievements";
   }
 
   get isAnimated() {
@@ -115,8 +117,11 @@ export class Screen {
 
   /** Scrolls so the selected region is visible. */
   reveal() {
-    const r = this.regions.find((x) => x.href === this.selected && !x.fixed);
+    const list = this.regions.filter((x) => !x.fixed);
+    const r = list.find((x) => x.href === this.selected);
     if (!r) return;
+    // The first row brings the page title back with it.
+    if (this.isList && r === list[0]) return void this.scrollBy(-this.scroll);
     const pad = 12;
     if (r.y < this.top + pad) this.scrollBy(r.y - this.top - pad);
     else if (r.y + r.h > this.bottom - pad) this.scrollBy(r.y + r.h - this.bottom + pad);
@@ -149,6 +154,7 @@ export class Screen {
     const channel = channelOf(this.path);
     const home = channel === 0;
     const project = projects.find((p) => this.path === `/projects/${p.slug}`);
+    const achievement = achievements.find((a) => this.path === `/achievements/${a.slug}`);
 
     c.save();
     c.beginPath();
@@ -157,14 +163,14 @@ export class Screen {
     this.y = this.top - this.scroll;
     if (home) this.home();
     else if (project) this.project(project);
+    else if (achievement) this.achievement(achievement);
     else [this.me, this.experience, this.projects, this.achievements, this.log][channel - 1].call(this);
     c.restore();
     this.maxScroll = home ? 0 : Math.max(0, this.y + this.scroll - this.bottom + 14 * u);
 
     this.segments(`CH ${String(channel).padStart(3, "0")}`, m, 62 * u, 36 * u);
     if (!home) {
-      const label = project ? "Projects" : "Menu";
-      const href = project ? "/projects" : "/";
+      const { label, href } = parentOf(this.path);
       const size = 28 * u;
       this.setFont(size, 700);
       const tw = c.measureText(label).width;
@@ -265,7 +271,7 @@ export class Screen {
       c.fillStyle = on ? C.ink : C.text;
       c.fillText(p.name, m - size * 0.04, this.y + row * 0.53);
       this.setFont(tall ? 16.5 : 28 * u, 600);
-      c.fillStyle = on ? "#6b4300" : C.gold;
+      c.fillStyle = on ? C.goldInk : C.gold;
       c.fillText(p.award, m, this.y + row * 0.82);
       this.y += row + 6 * u;
     }
@@ -310,29 +316,88 @@ export class Screen {
     const { w, u } = layout;
     const tall = layout.name === "tall";
     this.title("Achievements");
-    const col = tall ? 84 : 176 * u;
+    const col = tall ? 62 : 128 * u;
+    const pad = tall ? 9 : 11 * u;
+    const width = w - m * 2 - col - (tall ? 0 : 150 * u);
+    const title = { x: m + col, w: width, size: 29, weight: 600, lead: 1.28 };
     for (const a of achievements) {
+      this.setFont(title.size * u, title.weight);
+      const lines = this.wrap(a.title, width).length;
+      const body = lines * title.size * title.lead * u + (tall ? 25 * 1.4 * u : 0);
+      const h = Math.max(body, 38 * u) + pad * 2;
       const start = this.y;
-      const size = tall ? 25 : 46 * u;
-      this.setFont(size, 800);
-      c.fillStyle = a.rank === "1st" || a.rank === "Best" ? C.gold : C.text;
-      c.fillText(a.rank, m, start + 40 * u);
-      const dateW = tall ? 0 : 150 * u;
-      this.y = start + 4 * u;
-      this.text(a.title, { x: m + col, w: w - m * 2 - col - dateW, size: 29, weight: 600, lead: 1.28 });
-      if (a.when) {
-        if (tall) this.text(a.when, { x: m + col, size: 25, color: C.soft });
-        else {
-          this.setFont(26 * u, 500);
-          c.fillStyle = C.soft;
-          c.textAlign = "right";
-          c.fillText(a.when, w - m, start + 34 * u);
-          c.textAlign = "left";
-        }
+      const on = this.region(m - 14 * u, start, w - m * 2 + 28 * u, h, `/achievements/${a.slug}`);
+      const gold = on ? C.goldInk : C.gold;
+      const soft = on ? "#55534f" : C.soft;
+      this.rank(a.rank, m, start + pad + 34 * u, tall ? 25 : 42 * u, a.rank === "1st" || a.rank === "star" ? gold : on ? C.ink : C.text);
+      this.y = start + pad;
+      this.text(a.title, { ...title, color: on ? C.ink : C.text });
+      if (tall) this.text(a.when, { x: m + col, size: 25, color: soft });
+      else {
+        this.setFont(26 * u, 500);
+        c.fillStyle = soft;
+        c.textAlign = "right";
+        c.fillText(a.when, w - m, start + pad + 30 * u);
+        c.textAlign = "left";
       }
-      this.y = Math.max(this.y, start + 50 * u) + 20 * u;
+      this.y = start + h;
     }
     this.nextRow(pathOf(5), channels[4].label);
+  }
+
+  private achievement(a: Achievement) {
+    const { layout, m, c } = this;
+    const { w, u } = layout;
+    const tall = layout.name === "tall";
+    this.text(a.title, { size: a.title.length > 40 ? 52 : 76, weight: 800, lead: 1.08 });
+    this.y += 14 * u;
+    const base = this.y + 28 * u;
+    const end = this.rank(a.rank, m, base, 30 * u, C.gold, true);
+    this.text(a.when, { x: end + 18 * u, size: 28, weight: 550, color: C.soft });
+    this.y += 26 * u;
+
+    const gap = 20 * u;
+    const width = w - m * 2;
+    const pw = tall ? width : (width - gap) / 2;
+    const ph = pw * 0.625;
+    a.photos.forEach((caption, i) => {
+      const x = tall ? m : m + (i % 2) * (pw + gap);
+      drawPhoto(c, x, this.y, pw, ph);
+      this.setFont(24 * u, 550);
+      c.fillStyle = C.soft;
+      c.textAlign = "center";
+      c.fillText(caption, x + pw / 2, this.y + ph * 0.82);
+      c.textAlign = "left";
+      if (tall || i % 2 || i === a.photos.length - 1) this.y += ph + gap;
+    });
+    this.y += 12 * u;
+    for (const p of a.story) {
+      this.text(p, { size: 32, lead: 1.36 });
+      this.y += 16 * u;
+    }
+    const next = achievements[(achievements.indexOf(a) + 1) % achievements.length];
+    this.nextRow(`/achievements/${next.slug}`, next.title.split(",")[0]);
+  }
+
+  /** A place ("1st") or a star, sitting on the baseline. Returns where it ends. */
+  private rank(rank: Achievement["rank"], x: number, base: number, size: number, color: string, long = false) {
+    const { c } = this;
+    c.fillStyle = color;
+    if (rank !== "star") {
+      const label = long ? `${rank} place` : rank;
+      this.setFont(size, 800);
+      c.fillText(label, x, base);
+      return x + c.measureText(label).width;
+    }
+    const r = size * 0.5;
+    c.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = (i * Math.PI) / 5 - Math.PI / 2;
+      const d = i % 2 ? r * 0.45 : r;
+      c.lineTo(x + r + Math.cos(a) * d, base - size * 0.36 + Math.sin(a) * d);
+    }
+    c.fill();
+    return x + r * 2;
   }
 
   private log() {
@@ -356,22 +421,26 @@ export class Screen {
     const x = o.x ?? this.left;
     const size = (o.size ?? 28) * layout.u;
     const lead = size * (o.lead ?? 1.4);
-    const width = o.w ?? layout.w - m - x;
     this.setFont(size, o.weight ?? 500);
     c.fillStyle = o.color ?? C.text;
-    let line = "";
-    const flush = () => {
+    for (const line of this.wrap(str, o.w ?? layout.w - m - x)) {
       if (this.y > -lead && this.y < layout.h + lead) c.fillText(line, x, this.y + size * 0.98);
       this.y += lead;
-    };
+    }
+  }
+
+  /** Breaks text to a width, using the current font. */
+  private wrap(str: string, width: number) {
+    const lines: string[] = [];
+    let line = "";
     for (const word of str.split(" ")) {
       const next = line ? `${line} ${word}` : word;
-      if (line && c.measureText(next).width > width) {
-        flush();
+      if (line && this.c.measureText(next).width > width) {
+        lines.push(line);
         line = word;
       } else line = next;
     }
-    flush();
+    return [...lines, line];
   }
 
   private title(str: string, gap = 26) {
@@ -436,7 +505,10 @@ export class Screen {
     this.setFont(size, 500);
     c.textAlign = "right";
     c.fillStyle = on ? C.ink : C.soft;
-    c.fillText(value, w - m, base);
+    const room = w - m * 2 - 120 * u;
+    let shown = value;
+    while (c.measureText(shown).width > room) shown = `${shown.replace(/…$/, "").slice(0, -1).trimEnd()}…`;
+    c.fillText(shown, w - m, base);
     c.textAlign = "left";
     this.y += h;
   }

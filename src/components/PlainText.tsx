@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { achievements, channelOf, channels, experience, log, me, pathOf, projects } from "@/content";
+import { achievements, channelOf, channels, experience, log, me, parentOf, pathOf, projects } from "@/content";
 
 /**
  * The real document. Search engines, screen readers and the text version read
@@ -8,6 +8,10 @@ import { achievements, channelOf, channels, experience, log, me, pathOf, project
 export function PlainText({ path }: { path: string }) {
   const channel = channelOf(path);
   const project = projects.find((p) => path === `/projects/${p.slug}`);
+  const achievement = achievements.find((a) => path === `/achievements/${a.slug}`);
+  const nextAchievement =
+    achievement && achievements[(achievements.indexOf(achievement) + 1) % achievements.length];
+  const parent = parentOf(path);
   const next = project
     ? projects[(projects.indexOf(project) + 1) % projects.length]
     : undefined;
@@ -15,7 +19,7 @@ export function PlainText({ path }: { path: string }) {
   return (
     <>
       <nav aria-label="Channels" className={channel ? "nav-section" : undefined}>
-        {channel > 0 && <Link href={project ? "/projects" : "/"}>{project ? "Projects" : "Menu"}</Link>}
+        {channel > 0 && <Link href={parent.href}>{parent.label}</Link>}
         {channels.map((c, i) => (
           <Link
             key={c.slug}
@@ -44,10 +48,23 @@ export function PlainText({ path }: { path: string }) {
               </p>
             )}
           </>
+        ) : achievement && nextAchievement ? (
+          <>
+            <h1>{achievement.title}</h1>
+            <p className="award">
+              {achievement.rank === "star" ? "★" : `${achievement.rank} place,`} {achievement.when}
+            </p>
+            {achievement.story.map((p) => (
+              <p key={p}>{p}</p>
+            ))}
+            <p>
+              <Link href={`/achievements/${nextAchievement.slug}`}>Next: {nextAchievement.title}</Link>
+            </p>
+          </>
         ) : (
           <Section channel={channel} />
         )}
-        {channel > 0 && !project && channel < channels.length && (
+        {channel > 0 && !project && !achievement && channel < channels.length && (
           <p>
             <Link href={pathOf(channel + 1)}>Next: {channels[channel].label}</Link>
           </p>
@@ -123,7 +140,16 @@ function Section({ channel }: { channel: number }) {
       return (
         <>
           <h1>Achievements</h1>
-          <Facts rows={achievements.map((a) => [a.rank, a.when ? `${a.title}, ${a.when}` : a.title])} />
+          <ul>
+            {achievements.map((a) => (
+              <li key={a.slug}>
+                <Link href={`/achievements/${a.slug}`}>
+                  {a.rank === "star" ? "★" : a.rank} {a.title}
+                </Link>
+                , {a.when}
+              </li>
+            ))}
+          </ul>
         </>
       );
     case 5:

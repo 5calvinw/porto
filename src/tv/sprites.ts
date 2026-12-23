@@ -142,3 +142,16 @@ const draw: Record<Project["slug"], (c: Ctx, t: number) => void> = {
 export function drawSprite(c: Ctx, slug: Project["slug"], t: number) {
   draw[slug](c, t);
 }
+
+/** An empty photo frame, until there is a real picture. */
+export function drawPhoto(c: Ctx, x: number, y: number, w: number, h: number) {
+  c.fillStyle = "#343436";
+  c.fillRect(x, y, w, h);
+  const s = w / 48;
+  const px = (list: number[][]) => {
+    for (const [a, b, d, e] of list) c.fillRect(x + a * s, y + b * s, d * s, e * s);
+  };
+  c.fillStyle = "#77757a";
+  px([[15, 5, 18, 1], [15, 18, 18, 1], [15, 5, 1, 14], [32, 5, 1, 14]]);
+  px([[27, 8, 3, 3], [20, 10, 2, 1], [19, 11, 4, 1], [18, 12, 6, 1], [17, 13, 14, 1], [17, 14, 14, 3], [26, 12, 3, 1]]);
+}

@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { channelOf, pathOf } from "@/content";
+import { channelOf, parentOf, pathOf } from "@/content";
 import { Engine } from "@/tv/engine";
 import { pickLayout, type Layout } from "@/tv/screen";
 import type { ButtonId } from "@/tv/room";
@@ -42,7 +42,7 @@ export function Tv({ font }: { font: string }) {
   );
 
   const back = useCallback(() => {
-    go(pathRef.current.startsWith("/projects/") ? "/projects" : "/");
+    go(parentOf(pathRef.current).href);
   }, [go]);
 
   const tune = useCallback((step: number) => go(pathOf(channelOf(pathRef.current) + step)), [go]);
@@ -248,7 +248,7 @@ export function Tv({ font }: { font: string }) {
               <Icon d="M15 5 7 12l8 7z" />
             </button>
             <button type="button" onClick={() => press("menu")}>
-              {pathname.startsWith("/projects/") ? "Projects" : "Menu"}
+              {parentOf(pathname).label}
             </button>
             <button type="button" onClick={() => press("next")} aria-label="Next channel">
               <Icon d="m9 5 8 7-8 7z" />
