@@ -224,3 +224,10 @@ html:not([data-mode]) .document {
   display: inline-block;
   padding: 0.5rem 0;
 }
+
+.document img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 0 1rem;
+}

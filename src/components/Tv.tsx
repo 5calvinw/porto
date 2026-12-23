@@ -117,6 +117,12 @@ export function Tv({ font }: { font: string }) {
           font,
           path: pathRef.current,
           calm,
+          loadImage: async (src) => {
+            const img = new Image();
+            img.src = src;
+            await img.decode();
+            return img;
+          },
           createCanvas: (width, height) => Object.assign(document.createElement("canvas"), { width, height }),
         });
       } catch {

@@ -57,6 +57,9 @@ export function PlainText({ path }: { path: string }) {
             {achievement.story.map((p) => (
               <p key={p}>{p}</p>
             ))}
+            {achievement.photos.map((p) => (
+              <img key={p.src} src={p.src} width={p.w} height={p.h} alt={p.alt} loading="lazy" />
+            ))}
             <p>
               <Link href={`/achievements/${nextAchievement.slug}`}>Next: {nextAchievement.title}</Link>
             </p>

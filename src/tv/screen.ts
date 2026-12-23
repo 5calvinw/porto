@@ -2,7 +2,7 @@
 // Coordinates are logical pixels; `u` scales type down on small layouts.
 
 import { achievements, channelOf, channels, experience, log, me, parentOf, pathOf, projects } from "../content";
-import type { Achievement } from "../content";
+import type { Achievement, Photo } from "../content";
 import { drawPhoto, drawSprite, SPRITE_H, SPRITE_W } from "./sprites";
 
 export type Layout = {
@@ -29,6 +29,8 @@ export function pickLayout(width: number, height: number): Layout {
   return height < 520 ? layouts.short : layouts.wide;
 }
 
+export type LoadImage = (src: string) => Promise<CanvasImageSource>;
+
 export type Region = { x: number; y: number; w: number; h: number; href: string; fixed?: boolean };
 
 const C = {
@@ -39,8 +41,16 @@ const C = {
   osd: "#7dffa8",
   gold: "#ffc65c",
   goldInk: "#6b4300",
+  bronze: "#e08d4f",
+  bronzeInk: "#7a3a10",
   ink: "#19191a",
 };
+
+function rankColor(rank: Achievement["rank"], on = false) {
+  if (rank === "2nd") return on ? C.ink : C.text;
+  if (rank === "3rd") return on ? C.bronzeInk : C.bronze;
+  return on ? C.goldInk : C.gold;
+}
 
 type TextOptions = {
   x?: number;
@@ -62,6 +72,7 @@ export class Screen {
   private c: CanvasRenderingContext2D;
   private sprite: HTMLCanvasElement;
   private spriteCtx: CanvasRenderingContext2D;
+  private images = new Map<string, CanvasImageSource | null>();
   private y = 0;
   private t = 0;
   private m: number;
@@ -74,6 +85,8 @@ export class Screen {
     readonly layout: Layout,
     private font: string,
     createCanvas: (w: number, h: number) => HTMLCanvasElement,
+    private loadImage: LoadImage,
+    private changed: () => void,
   ) {
     const { w, h, u, scale } = layout;
     this.canvas = createCanvas(Math.round(w * scale), Math.round(h * scale));
@@ -327,9 +340,8 @@ export class Screen {
       const h = Math.max(body, 38 * u) + pad * 2;
       const start = this.y;
       const on = this.region(m - 14 * u, start, w - m * 2 + 28 * u, h, `/achievements/${a.slug}`);
-      const gold = on ? C.goldInk : C.gold;
       const soft = on ? "#55534f" : C.soft;
-      this.rank(a.rank, m, start + pad + 34 * u, tall ? 25 : 42 * u, a.rank === "1st" || a.rank === "star" ? gold : on ? C.ink : C.text);
+      this.rank(a.rank, m, start + pad + 34 * u, tall ? 25 : 42 * u, rankColor(a.rank, on));
       this.y = start + pad;
       this.text(a.title, { ...title, color: on ? C.ink : C.text });
       if (tall) this.text(a.when, { x: m + col, size: 25, color: soft });
@@ -346,30 +358,16 @@ export class Screen {
   }
 
   private achievement(a: Achievement) {
-    const { layout, m, c } = this;
-    const { w, u } = layout;
-    const tall = layout.name === "tall";
+    const { m } = this;
+    const { u } = this.layout;
     this.text(a.title, { size: a.title.length > 40 ? 52 : 76, weight: 800, lead: 1.08 });
     this.y += 14 * u;
     const base = this.y + 28 * u;
-    const end = this.rank(a.rank, m, base, 30 * u, C.gold, true);
+    const end = this.rank(a.rank, m, base, 30 * u, rankColor(a.rank), true);
     this.text(a.when, { x: end + 18 * u, size: 28, weight: 550, color: C.soft });
     this.y += 26 * u;
 
-    const gap = 20 * u;
-    const width = w - m * 2;
-    const pw = tall ? width : (width - gap) / 2;
-    const ph = pw * 0.625;
-    a.photos.forEach((caption, i) => {
-      const x = tall ? m : m + (i % 2) * (pw + gap);
-      drawPhoto(c, x, this.y, pw, ph);
-      this.setFont(24 * u, 550);
-      c.fillStyle = C.soft;
-      c.textAlign = "center";
-      c.fillText(caption, x + pw / 2, this.y + ph * 0.82);
-      c.textAlign = "left";
-      if (tall || i % 2 || i === a.photos.length - 1) this.y += ph + gap;
-    });
+    this.photos(a.photos);
     this.y += 12 * u;
     for (const p of a.story) {
       this.text(p, { size: 32, lead: 1.36 });
@@ -377,6 +375,65 @@ export class Screen {
     }
     const next = achievements[(achievements.indexOf(a) + 1) % achievements.length];
     this.nextRow(`/achievements/${next.slug}`, next.title.split(",")[0]);
+  }
+
+  /** Photos share a row at one height, or stack when that would make them small. */
+  private photos(list: Photo[]) {
+    const { layout, m, c } = this;
+    const { w, u } = layout;
+    const width = w - m * 2;
+    const gap = 20 * u;
+    if (!list.length) {
+      const tall = layout.name === "tall";
+      const pw = tall ? width : (width - gap) / 2;
+      const ph = pw * 0.625;
+      for (let i = 0; i < 2; i++) {
+        const x = tall ? m : m + i * (pw + gap);
+        drawPhoto(c, x, this.y, pw, ph);
+        this.setFont(24 * u, 550);
+        c.fillStyle = C.soft;
+        c.textAlign = "center";
+        c.fillText("Photo coming soon", x + pw / 2, this.y + ph * 0.82);
+        c.textAlign = "left";
+        if (tall || i) this.y += ph + gap;
+      }
+      return;
+    }
+    const total = list.reduce((sum, p) => sum + p.w / p.h, 0);
+    const shared = (width - gap * (list.length - 1)) / total;
+    const row = shared > 280 * u;
+    let x = m;
+    for (const p of list) {
+      const ratio = p.w / p.h;
+      // A stacked portrait is capped so it fits on the screen in one piece.
+      const h = row ? shared : Math.min(width / ratio, (this.bottom - this.top) * 0.96);
+      this.photo(p, x, this.y, h * ratio, h);
+      if (row) x += h * ratio + gap;
+      else this.y += h + gap;
+    }
+    if (row) this.y += shared + gap;
+  }
+
+  private photo(p: Photo, x: number, y: number, w: number, h: number) {
+    const { c } = this;
+    const image = this.images.get(p.src);
+    if (image) {
+      c.imageSmoothingEnabled = true;
+      c.imageSmoothingQuality = "high";
+      c.drawImage(image, x, y, w, h);
+      return;
+    }
+    drawPhoto(c, x, y, w, h);
+    if (image === null) return;
+    // null marks a load in progress, or one that failed: keep the empty frame.
+    this.images.set(p.src, null);
+    this.loadImage(p.src).then(
+      (loaded) => {
+        this.images.set(p.src, loaded);
+        this.changed();
+      },
+      () => {},
+    );
   }
 
   /** A place ("1st") or a star, sitting on the baseline. Returns where it ends. */

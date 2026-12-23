@@ -95,26 +95,129 @@ export type Achievement = {
   when: string;
   /** One string per paragraph. */
   story: string[];
-  /** One caption per photo. Placeholders are drawn until there are real ones. */
-  photos: string[];
+  /** Empty frames are drawn until there are photos. */
+  photos: Photo[];
 };
 
-// Placeholders: give an achievement its own `story` and `photos` to replace them.
+export type Photo = { src: string; w: number; h: number; alt: string };
+
+// Placeholder: give an achievement its own `story` to replace it.
 const story = ["Story coming soon."];
-const photos = ["Photo coming soon", "Photo coming soon"];
+
+const photo = (name: string, w: number, h: number, alt: string): Photo => ({
+  src: `/achievements/${name}.webp`,
+  w,
+  h,
+  alt,
+});
 
 export const achievements: Achievement[] = [
-  { slug: "stack-2026", rank: "1st", title: "GDGoC ITB STACK 2026", when: "Dec 2026", story, photos },
-  { slug: "it-fest-unw", rank: "1st", title: "IT Fest UNW Web Development", when: "Oct 2026", story, photos },
-  { slug: "binus-cs-festival", rank: "star", title: "Best of Best & Best Software Engineering Project, BINUS Computer Science Festival", when: "Sep 2026", story, photos },
-  { slug: "bisa-ai", rank: "1st", title: "BISA.AI Agentic AI Competition", when: "Sep 2026", story, photos },
-  { slug: "fti-festival", rank: "1st", title: "FTI Festival Web Development", when: "Sep 2026", story, photos },
-  { slug: "itechnocup", rank: "3rd", title: "itechnocup.id Web Development", when: "Sep 2026", story, photos },
-  { slug: "io-fest", rank: "2nd", title: "I/O Fest Web Development", when: "Jun 2026", story, photos },
-  { slug: "study2challenge", rank: "2nd", title: "Study2Challenge Hackathon", when: "Oct 2025", story, photos },
-  { slug: "deans-list", rank: "star", title: "Dean's List, BINUS School of Computer Science", when: "Dec 2025", story, photos },
-  { slug: "wmi", rank: "star", title: "Gold Medal, World Mathematics Invitational National Stage", when: "2023", story, photos },
-  { slug: "physics-olympiad", rank: "star", title: "Grand Finalist, Indonesia Team Physics Olympiad", when: "2023", story, photos },
+  {
+    slug: "stack-2026",
+    rank: "1st",
+    title: "GDGoC ITB STACK 2026",
+    when: "Dec 2026",
+    story,
+    photos: [
+      photo("stack-2026-1", 750, 1000, "The team on stage at STACK 2026 with the first place cheque and trophy"),
+      photo("stack-2026-2", 1000, 750, "The team in the auditorium holding the trophy, cheque and certificate"),
+    ],
+  },
+  {
+    slug: "it-fest-unw",
+    rank: "1st",
+    title: "IT Fest UNW Web Development",
+    when: "Oct 2026",
+    story,
+    photos: [
+      photo("it-fest-unw-1", 1000, 492, "Omori Web's 3D photobook mid page turn"),
+      photo("it-fest-unw-2", 1000, 477, "The online announcement naming the team first place winners"),
+    ],
+  },
+  {
+    slug: "binus-cs-festival",
+    rank: "star",
+    title: "Best of Best & Best Software Engineering Project, BINUS Computer Science Festival",
+    when: "Sep 2026",
+    story,
+    photos: [
+      photo("binus-cs-festival-1", 1000, 750, "Two prize cheques, Best Software Engineering Streaming and Best of The Best, with a Jetson Nano kit"),
+      photo("binus-cs-festival-2", 750, 1000, "The team holding both cheques and a laptop showing LaporPak"),
+    ],
+  },
+  {
+    slug: "bisa-ai",
+    rank: "1st",
+    title: "BISA.AI Agentic AI Competition",
+    when: "Sep 2026",
+    story,
+    photos: [
+      photo("bisa-ai-1", 1000, 688, "BISA.AI's announcement listing team Valhallan in first place"),
+      photo("bisa-ai-2", 1000, 750, "The team with TUNAS and the results on their laptops"),
+    ],
+  },
+  {
+    slug: "fti-festival",
+    rank: "1st",
+    title: "FTI Festival Web Development",
+    when: "Sep 2026",
+    story,
+    photos: [],
+  },
+  {
+    slug: "itechnocup",
+    rank: "3rd",
+    title: "itechnocup.id Web Development",
+    when: "Sep 2026",
+    story,
+    photos: [
+      photo("itechnocup-1", 1000, 563, "The third place certificate from ITechno Cup 2026"),
+      photo("itechnocup-2", 750, 1000, "The team celebrating third place over a video call"),
+    ],
+  },
+  {
+    slug: "io-fest",
+    rank: "2nd",
+    title: "I/O Fest Web Development",
+    when: "Jun 2026",
+    story,
+    photos: [
+      photo("io-fest-1", 750, 1000, "The team with the second place trophy, certificate and cheque"),
+      photo("io-fest-2", 1000, 750, "The team presenting LaporPak on stage at UNTAR"),
+    ],
+  },
+  {
+    slug: "study2challenge",
+    rank: "2nd",
+    title: "Study2Challenge Hackathon",
+    when: "Oct 2025",
+    story,
+    photos: [],
+  },
+  {
+    slug: "deans-list",
+    rank: "star",
+    title: "Dean's List, BINUS School of Computer Science",
+    when: "Dec 2025",
+    story,
+    photos: [],
+  },
+  {
+    slug: "wmi",
+    rank: "star",
+    title: "Gold Medal, World Mathematics Invitational National Stage",
+    when: "2023",
+    story,
+    photos: [],
+  },
+  {
+    slug: "physics-olympiad",
+    rank: "star",
+    title: "Grand Finalist, Indonesia Team Physics Olympiad",
+    when: "2023",
+    story,
+    photos: [],
+  },
 ];
 
 export const log = [
