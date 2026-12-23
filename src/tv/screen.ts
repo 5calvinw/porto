@@ -258,7 +258,7 @@ export class Screen {
     const top = this.y;
     this.photo(me.portrait, layout.w - m - pw, top, pw, ph);
     this.y -= 6 * u;
-    this.text(me.bio, { size: tall ? 32 : 40, weight: 650, lead: 1.24, w: width - pw - 28 * u });
+    this.text(me.bio, { size: tall ? 27 : 31, weight: 600, lead: 1.3, w: width - pw - 28 * u });
     this.y = Math.max(this.y, top + ph);
     this.y += 34 * u;
     this.facts(me.facts);

@@ -6,7 +6,7 @@ export const me = {
   banner: { src: "/me/stage.webp", w: 1200, h: 299, alt: "Calvin presenting LaporPak on stage" } as Photo,
   portrait: { src: "/me/portrait.webp", w: 560, h: 700, alt: "Calvin wearing glasses and headphones" } as Photo,
   name: "Calvin Wu",
-  bio: "Computer science student at BINUS University. I lead hackathon teams and build web and AI products, from the first idea to the final pitch.",
+  bio: "Computer science student @ BINUS University. I aspire to be a FDE in the future, currently I am interning as a Frontend Engineer while also taking up leadership or product manager roles in competitions on the side. My current focus is building with AI, and sometimes for AI.",
   facts: [
     ["Based in", "Jakarta, Indonesia"],
     ["Studying", "Computer Science, BINUS University, Sep 2024 to Oct 2028 (expected)"],
@@ -224,7 +224,6 @@ export const achievements: Achievement[] = [
 
 export const log = [
   { when: "2026.12", what: "Won STACK 2026 with Lighthouse." },
-  { when: "2026.12", what: "Wrapped up Fabrica, a fabric defect detector for my computer vision class." },
   { when: "2026.11", what: "Started at Coding Studios as a front-end intern." },
   { when: "2026.10", what: "Won IT Fest UNW with Omori Web." },
   { when: "2026.09", what: "Four awards in one month, including two first places." },
