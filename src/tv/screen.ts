@@ -247,7 +247,19 @@ export class Screen {
 
   private me() {
     const { u } = this.layout;
-    this.text(me.bio, { size: 42, weight: 650, lead: 1.24 });
+    const { layout, m } = this;
+    const width = layout.w - m * 2;
+    const tall = layout.name === "tall";
+    const bannerH = (width * me.banner.h) / me.banner.w;
+    this.photo(me.banner, m, this.y, width, bannerH);
+    this.y += bannerH + 26 * u;
+    const pw = tall ? 142 : 262 * u;
+    const ph = (pw * me.portrait.h) / me.portrait.w;
+    const top = this.y;
+    this.photo(me.portrait, layout.w - m - pw, top, pw, ph);
+    this.y -= 6 * u;
+    this.text(me.bio, { size: tall ? 32 : 40, weight: 650, lead: 1.24, w: width - pw - 28 * u });
+    this.y = Math.max(this.y, top + ph);
     this.y += 34 * u;
     this.facts(me.facts);
     this.y += 14 * u;

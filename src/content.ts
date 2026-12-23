@@ -1,6 +1,10 @@
 // Everything the site says lives here. Both the TV and the text version read it.
 
+export type Photo = { src: string; w: number; h: number; alt: string };
+
 export const me = {
+  banner: { src: "/me/stage.webp", w: 1200, h: 299, alt: "Calvin presenting LaporPak on stage" } as Photo,
+  portrait: { src: "/me/portrait.webp", w: 560, h: 700, alt: "Calvin wearing glasses and headphones" } as Photo,
   name: "Calvin Wu",
   bio: "Computer science student at BINUS University. I lead hackathon teams and build web and AI products, from the first idea to the final pitch.",
   facts: [
@@ -98,8 +102,6 @@ export type Achievement = {
   /** Empty frames are drawn until there are photos. */
   photos: Photo[];
 };
-
-export type Photo = { src: string; w: number; h: number; alt: string };
 
 // Placeholder: give an achievement its own `story` to replace it.
 const story = ["Story coming soon."];

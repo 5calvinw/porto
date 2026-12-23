@@ -96,6 +96,9 @@ function Section({ channel }: { channel: number }) {
       return (
         <>
           <h1>Me</h1>
+          {[me.banner, me.portrait].map((p) => (
+            <img key={p.src} src={p.src} width={p.w} height={p.h} alt={p.alt} loading="lazy" />
+          ))}
           <p>{me.bio}</p>
           <Facts rows={me.facts} />
           <ul>
