@@ -1,6 +1,7 @@
 // The room and everything in it, built from code: no model files to load.
 
 import * as THREE from "three";
+import { buildCat, type Cat } from "./cat";
 import type { Layout } from "./screen";
 
 export type ButtonId = "menu" | "sound" | "prev" | "next" | "power";
@@ -15,8 +16,20 @@ export type Room = {
   /** Everything lit by the picture; intensity follows the tube. */
   lights: { light: THREE.Light; base: number }[];
   tvSize: { w: number; h: number; cy: number };
-  cat: { head: THREE.Object3D; tail: THREE.Object3D };
+  cat: Cat;
+  /** Moves the steam over the coffee. */
+  drift(time: number, lit: number): void;
   dispose(): void;
+};
+
+/** Helpers for making things out of code, shared with the cat. */
+export type Kit = {
+  mesh(g: THREE.BufferGeometry, m: THREE.Material, parent: THREE.Object3D, cast?: boolean): THREE.Mesh;
+  mat(color: number, map?: THREE.Texture | null): THREE.MeshLambertMaterial;
+  texture(w: number, h: number, paint: (c: CanvasRenderingContext2D) => void, repeat?: number): THREE.Texture;
+  speckle(c: CanvasRenderingContext2D, w: number, h: number, base: number[], spread: number, big?: number): void;
+  keep<T extends { dispose(): void }>(x: T): T;
+  rnd(): number;
 };
 
 /** Snap vertices to a coarse grid, the way early 3D consoles did. */
@@ -307,60 +320,48 @@ export function buildRoom(layout: Layout, makeCanvas: MakeCanvas): Room {
   ]);
   mesh(new THREE.TubeGeometry(cable, 18, 0.025, 4), darkPlastic, scene);
 
-  // A can on the table
-  const can = new THREE.Group();
-  const canTex = texture(32, 32, (c) => {
-    c.fillStyle = "#b5432f";
-    c.fillRect(0, 0, 32, 32);
-    c.fillStyle = "#efe6d8";
-    c.fillRect(0, 13, 32, 5);
-    c.fillRect(6, 7, 7, 17);
-    c.fillRect(22, 7, 7, 17);
+  // Hot coffee
+  const mug = new THREE.Group();
+  const glaze = mat(0xd9d0c1);
+  mesh(new THREE.CylinderGeometry(0.125, 0.11, 0.25, 9), glaze, mug).position.y = 0.125;
+  mesh(new THREE.CylinderGeometry(0.128, 0.128, 0.03, 9), mat(0xa8462f), mug, false).position.y = 0.2;
+  mesh(new THREE.CylinderGeometry(0.104, 0.104, 0.012, 9), mat(0x3a1d10), mug, false).position.y = 0.25;
+  const handle = mesh(new THREE.TorusGeometry(0.075, 0.021, 4, 8), glaze, mug);
+  handle.position.set(0.14, 0.125, 0);
+  mug.position.set(tableW / 2 - 0.38, tableTop, 0.12);
+  mug.rotation.y = -0.35;
+  scene.add(mug);
+  const puffTex = texture(12, 12, (c) => {
+    for (let y = 0; y < 12; y++)
+      for (let x = 0; x < 12; x++) {
+        const d = Math.hypot(x - 5.5, y - 5.5) / 6;
+        c.fillStyle = `rgba(255,255,255,${Math.max(0, 1 - d) * 0.9})`;
+        c.fillRect(x, y, 1, 1);
+      }
   });
-  mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.27, 8), mat(0xffffff, canTex), can).position.y = 0.135;
-  mesh(new THREE.CylinderGeometry(0.07, 0.085, 0.03, 8), mat(0xc9c9cc), can).position.y = 0.285;
-  can.position.set(tableW / 2 - 0.3, tableTop, 0.12);
-  scene.add(can);
+  const steam = Array.from({ length: 6 }, () => {
+    const m = keep(new THREE.SpriteMaterial({ map: puffTex, transparent: true, depthWrite: false }));
+    const puff = new THREE.Sprite(m);
+    scene.add(puff);
+    return puff;
+  });
+  const drift = (time: number, lit: number) =>
+    steam.forEach((puff, i) => {
+      const t = (time * 0.24 + i / steam.length) % 1;
+      const sway = Math.sin(t * 5 + time * 0.7 + i * 0.4) * 0.05 * t;
+      puff.position.set(mug.position.x + sway, tableTop + 0.28 + t * 0.55, mug.position.z);
+      puff.scale.set(0.1 + t * 0.13, 0.15 + t * 0.17, 1);
+      puff.material.opacity = Math.sin(t * Math.PI) * 0.34 * Math.min(1, lit);
+    });
 
-  // A cat, watching
-  const fur = mat(0x39353c);
-  const cat = new THREE.Group();
-  const body = new THREE.LatheGeometry(
-    [[0, 0], [0.27, 0], [0.3, 0.1], [0.25, 0.32], [0.16, 0.52], [0.09, 0.6], [0, 0.62]].map(([x, y]) => new THREE.Vector2(x, y)),
-    8,
-  );
-  mesh(body, fur, cat).scale.set(0.9, 1, 1.1);
-  const head = new THREE.Group();
-  head.position.set(0, 0.7, -0.05);
-  mesh(new THREE.IcosahedronGeometry(0.2, 1), fur, head).scale.set(1.12, 0.9, 0.95);
-  for (const x of [-1, 1]) {
-    const ear = mesh(new THREE.ConeGeometry(0.085, 0.17, 4), fur, head);
-    ear.position.set(x * 0.125, 0.19, 0);
-    ear.rotation.z = -x * 0.22;
-  }
-  cat.add(head);
-  const tail = new THREE.Group();
-  const tailCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0, 0.05, 0),
-    new THREE.Vector3(0.2, 0.045, 0.2),
-    new THREE.Vector3(0.48, 0.045, 0.2),
-    new THREE.Vector3(0.66, 0.07, 0.02),
-  ]);
-  mesh(new THREE.TubeGeometry(tailCurve, 8, 0.042, 5), fur, tail);
-  tail.position.set(0.05, 0, 0.18);
-  cat.add(tail);
-  const collar = mesh(new THREE.CylinderGeometry(0.125, 0.14, 0.045, 8), mat(0xc2452d), cat, false);
-  collar.position.set(0, 0.55, -0.01);
-  cat.scale.setScalar(1.2);
-  scene.add(cat);
-  // On a phone there is only room in front of the table; otherwise beside it.
-  if (layout.name === "tall") {
-    cat.position.set(-0.55, 0, 1.05);
-    cat.rotation.y = -0.3;
-  } else {
-    cat.position.set(-2.35, 0, 0.75);
-    cat.rotation.y = -1;
-  }
+  // The cat sits where it can see both you and the TV: beside the table, or in
+  // front of it on a phone.
+  const cat = buildCat({ mesh, mat, texture, keep, speckle, rnd });
+  const tall = layout.name === "tall";
+  cat.group.scale.setScalar(tall ? 1 : 1.28);
+  cat.group.position.set(tall ? -0.5 : -2.24, 0, tall ? 1.05 : 0.42);
+  cat.group.rotation.y = tall ? 0.45 : 0.85;
+  scene.add(cat.group);
 
   // The picture is the only lamp in the room. The spot lights the set and the
   // wall behind it; the point light spills onto the floor in front.
@@ -388,7 +389,8 @@ export function buildRoom(layout: Layout, makeCanvas: MakeCanvas): Room {
       { light: spill, base: 4.2 },
     ],
     tvSize: { w, h, cy },
-    cat: { head, tail },
+    cat,
+    drift,
     dispose: () => trash.forEach((x) => x.dispose()),
   };
 }

@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { channelOf } from "../content";
 import { buildRoom, type ButtonId, type Room } from "./room";
-import { Screen, type Layout, type Region } from "./screen";
+import { Screen, type Layout, type LoadImage, type Region } from "./screen";
 import { compositeFragment, CRT_CURVE, crtFragment, quadVertex, screenVertex } from "./shaders";
 
 export type EngineOptions = {
@@ -15,6 +15,7 @@ export type EngineOptions = {
   path: string;
   calm: boolean;
   createCanvas: (w: number, h: number) => HTMLCanvasElement;
+  loadImage: LoadImage;
 };
 
 export type Hit =
@@ -49,6 +50,7 @@ export class Engine {
   private time = 0;
   private power = 0;
   private burst = 0;
+  private glance = 0;
   private zoom: number;
   private pointer = new THREE.Vector2();
   private sway = new THREE.Vector2();
@@ -72,7 +74,7 @@ export class Engine {
     this.renderer.shadowMap.needsUpdate = true;
 
     this.room = buildRoom(o.layout, o.createCanvas);
-    this.screen = new Screen(o.layout, o.font, o.createCanvas);
+    this.screen = new Screen(o.layout, o.font, o.createCanvas, o.loadImage, () => this.invalidate());
     this.screen.setPath(o.path);
 
     this.texture = new THREE.CanvasTexture(this.screen.canvas);
@@ -250,13 +252,8 @@ export class Engine {
       mesh.position.z = mesh.userData.z - (down ? 0.03 : 0);
       if (!down) this.pressed = null;
     }
-    if (!calm) {
-      this.room.cat.head.rotation.y = Math.sin(this.time * 0.5) * 0.12 - this.sway.x * 0.35;
-      this.room.cat.head.rotation.x = 0.16;
-      this.room.cat.tail.rotation.y = Math.sin(this.time * 1.7) * 0.16;
-    }
-
     this.moveCamera(dt);
+    this.animateRoom(dt, lit);
 
     const u = this.crt.uniforms;
     u.time.value = this.time % 600;
@@ -276,6 +273,25 @@ export class Engine {
     renderer.render(this.glassScene, this.camera);
     renderer.setRenderTarget(null);
     renderer.render(this.quadScene, this.quadCamera);
+  }
+
+  /** The cat watches you, and turns to the TV whenever the picture changes. */
+  private animateRoom(dt: number, lit: number) {
+    const { calm } = this.o;
+    const { cat, tv } = this.room;
+    const time = calm ? 1 : this.time;
+    if (this.burst > 0) this.glance = 1.6;
+    else this.glance = Math.max(0, this.glance - dt);
+    const idle = time % 13 > 10.5;
+    const target = this.on && !calm && (this.glance > 0 || idle) ? tv.position : this.camera.position;
+    const from = cat.group.localToWorld(new THREE.Vector3(0, 0.86, 0));
+    const to = target.clone().sub(from);
+    const clamp = THREE.MathUtils.clamp;
+    let yaw = Math.atan2(to.x, to.z) - cat.group.rotation.y;
+    yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw));
+    const pitch = -Math.atan2(to.y, Math.hypot(to.x, to.z));
+    cat.update(time, lit, { yaw: clamp(yaw, -1.25, 1.25), pitch: clamp(pitch, -0.45, 0.2) }, calm ? 10 : dt);
+    this.room.drift(time, lit);
   }
 
   private moveCamera(dt: number) {
