@@ -4,7 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { channelOf, parentOf, pathOf } from "@/content";
 import { Engine } from "@/tv/engine";
-import { pickLayout, type Layout } from "@/tv/screen";
+import { pickLayout, type Fonts, type Layout } from "@/tv/screen";
 import type { ButtonId } from "@/tv/room";
 import { Sound } from "@/tv/sound";
 
@@ -13,7 +13,7 @@ const setMode = (mode: "tv" | "text") => {
 };
 
 /** The television and every way to control it. Lives in the layout, so it survives navigation. */
-export function Tv({ font }: { font: string }) {
+export function Tv({ fonts }: { fonts: Fonts }) {
   const pathname = usePathname();
   const router = useRouter();
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -27,6 +27,7 @@ export function Tv({ font }: { font: string }) {
   const go = useCallback(
     (href: string) => {
       if (!href.startsWith("/")) {
+        soundRef.current?.click();
         if (href.startsWith("mailto:")) window.location.href = href;
         else window.open(href, "_blank", "noopener");
         return;
@@ -35,7 +36,7 @@ export function Tv({ font }: { font: string }) {
       // Change the picture now; the document catches up behind it.
       pathRef.current = href;
       engineRef.current?.setPath(href);
-      soundRef.current?.burst(0.28);
+      soundRef.current?.click();
       router.push(href, { scroll: false });
     },
     [router],
@@ -53,7 +54,6 @@ export function Tv({ font }: { font: string }) {
     soundRef.current?.click();
     engine.setPower(!engine.on);
     soundRef.current?.setRunning(engine.on);
-    if (engine.on) soundRef.current?.burst(0.4);
   }, []);
 
   const toggleSound = useCallback(() => {
@@ -103,7 +103,10 @@ export function Tv({ font }: { font: string }) {
     const start = async () => {
       // Canvas text needs the font in hand; don't hold the page up for long.
       await Promise.race([
-        Promise.all([500, 600, 700, 800].map((w) => document.fonts.load(`${w} 40px ${font}`))),
+        Promise.all([
+          document.fonts.load(`400 40px ${fonts.title}`),
+          ...[500, 600].map((w) => document.fonts.load(`${w} 40px ${fonts.text}`)),
+        ]),
         new Promise((r) => setTimeout(r, 1500)),
       ]).catch(() => {});
       if (cancelled) return;
@@ -114,7 +117,7 @@ export function Tv({ font }: { font: string }) {
         engine = new Engine({
           canvas,
           layout: pickLayout(window.innerWidth, window.innerHeight),
-          font,
+          fonts,
           path: pathRef.current,
           calm,
           loadImage: async (src) => {
@@ -168,7 +171,7 @@ export function Tv({ font }: { font: string }) {
       cancelAnimationFrame(raf);
       cleanup();
     };
-  }, [layoutName, mode, font, go, back, tune, press, power]);
+  }, [layoutName, mode, fonts, go, back, tune, press, power]);
 
   // Keyboard, plus Tab through the real links with the highlight following.
   useEffect(() => {

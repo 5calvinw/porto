@@ -29,6 +29,9 @@ export function pickLayout(width: number, height: number): Layout {
   return height < 520 ? layouts.short : layouts.wide;
 }
 
+/** CSS font families: pixel lettering for titles and labels, a clean face for reading. */
+export type Fonts = { title: string; text: string };
+
 export type LoadImage = (src: string) => Promise<CanvasImageSource>;
 
 export type Region = { x: number; y: number; w: number; h: number; href: string; fixed?: boolean };
@@ -83,7 +86,7 @@ export class Screen {
 
   constructor(
     readonly layout: Layout,
-    private font: string,
+    private fonts: Fonts,
     createCanvas: (w: number, h: number) => HTMLCanvasElement,
     private loadImage: LoadImage,
     private changed: () => void,
@@ -224,9 +227,9 @@ export class Screen {
     const width = w - m * 2;
     const name = me.name;
     this.setFont(100, 800);
-    const size = Math.min((width / c.measureText(name).width) * 100, 176 * u);
+    const size = Math.min((width / c.measureText(name).width) * 100, 204 * u);
     this.setFont(size, 800);
-    this.y = this.top + size * (tall ? 0.86 : 0.88);
+    this.y = this.top + size * (tall ? 0.8 : 0.74);
     c.fillStyle = C.text;
     c.fillText(name, m - size * 0.05, this.y);
     this.y += tall ? 30 : 40 * u;
@@ -480,9 +483,17 @@ export class Screen {
 
   // Building blocks
 
+  /** Weights from 700 up are titles and labels, set in the pixel face. */
   private setFont(size: number, weight: number) {
-    this.c.font = `${weight} ${size}px ${this.font}`;
-    this.c.letterSpacing = `${(size > 30 * this.layout.u ? -0.035 : -0.005) * size}px`;
+    const { c, fonts } = this;
+    if (weight >= 700) {
+      // It draws small for its size, so scale it to match the text face.
+      c.font = `400 ${size * 1.17}px ${fonts.title}`;
+      c.letterSpacing = "0px";
+      return;
+    }
+    c.font = `${weight} ${size}px ${fonts.text}`;
+    c.letterSpacing = `${(size > 30 * this.layout.u ? -0.035 : -0.005) * size}px`;
   }
 
   private text(str: string, o: TextOptions = {}) {

@@ -4,14 +4,14 @@
 import * as THREE from "three";
 import { channelOf } from "../content";
 import { buildRoom, type ButtonId, type Room } from "./room";
-import { Screen, type Layout, type LoadImage, type Region } from "./screen";
+import { Screen, type Fonts, type Layout, type LoadImage, type Region } from "./screen";
 import { compositeFragment, CRT_CURVE, crtFragment, quadVertex, screenVertex } from "./shaders";
 
 export type EngineOptions = {
   canvas: HTMLCanvasElement;
   context?: WebGL2RenderingContext;
   layout: Layout;
-  font: string;
+  fonts: Fonts;
   path: string;
   calm: boolean;
   createCanvas: (w: number, h: number) => HTMLCanvasElement;
@@ -73,7 +73,7 @@ export class Engine {
     this.renderer.shadowMap.needsUpdate = true;
 
     this.room = buildRoom(o.layout, o.createCanvas);
-    this.screen = new Screen(o.layout, o.font, o.createCanvas, o.loadImage, () => this.invalidate());
+    this.screen = new Screen(o.layout, o.fonts, o.createCanvas, o.loadImage, () => this.invalidate());
     this.screen.setPath(o.path);
 
     this.texture = new THREE.CanvasTexture(this.screen.canvas);
