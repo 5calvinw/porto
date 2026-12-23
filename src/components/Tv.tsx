@@ -241,8 +241,14 @@ export function Tv({ fonts }: { fonts: Fonts }) {
     <>
       <div className="controls">
         {mode === "tv" && (
-          <button type="button" onClick={toggleSound} aria-pressed={soundOn}>
-            {soundOn ? "Sound on" : "Sound off"}
+          <button
+            type="button"
+            className="icon"
+            onClick={toggleSound}
+            aria-label={soundOn ? "Turn sound off" : "Turn sound on"}
+            title={soundOn ? "Turn sound off" : "Turn sound on"}
+          >
+            <Speaker on={soundOn} />
           </button>
         )}
         <button type="button" onClick={switchMode}>
@@ -273,6 +279,20 @@ function Icon({ d }: { d: string }) {
   return (
     <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true">
       <path d={d} />
+    </svg>
+  );
+}
+
+/** A pixel speaker, matching the one on the TV: waves when on, a cross when off. */
+function Speaker({ on }: { on: boolean }) {
+  return (
+    <svg viewBox="0 0 16 16" width="32" height="32" fill="currentColor" shapeRendering="crispEdges" aria-hidden="true">
+      <path d="M1 6h3v4H1zM4 5h1v6H4zM5 4h1v8H5zM6 3h1v10H6zM7 2h1v12H7z" />
+      {on ? (
+        <path d="M10 6h1v4h-1zM12 4h1v1h-1zM13 5h1v6h-1zM12 11h1v1h-1z" />
+      ) : (
+        <path d="M9 5h1v1H9zM14 5h1v1h-1zM10 6h1v1h-1zM13 6h1v1h-1zM11 7h2v2h-2zM10 9h1v1h-1zM13 9h1v1h-1zM9 10h1v1H9zM14 10h1v1h-1z" />
+      )}
     </svg>
   );
 }

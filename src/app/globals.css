@@ -87,6 +87,13 @@ button {
   color: var(--text);
 }
 
+.controls .icon {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  padding: 0;
+}
+
 .remote {
   display: none;
 }
