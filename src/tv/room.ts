@@ -134,7 +134,7 @@ export function buildRoom(layout: Layout, makeCanvas: MakeCanvas): Room {
     }),
   );
   const tableTop = 0.72;
-  const tableW = layout.sw + 2;
+  const tableW = layout.sw + 2.6;
   mesh(new THREE.BoxGeometry(tableW, 0.12, 2), wood, scene).position.set(0, tableTop - 0.06, -0.55);
   for (const x of [-1, 1])
     for (const z of [-1, 1])
@@ -328,7 +328,7 @@ export function buildRoom(layout: Layout, makeCanvas: MakeCanvas): Room {
   mesh(new THREE.CylinderGeometry(0.104, 0.104, 0.012, 9), mat(0x3a1d10), mug, false).position.y = 0.25;
   const handle = mesh(new THREE.TorusGeometry(0.075, 0.021, 4, 8), glaze, mug);
   handle.position.set(0.14, 0.125, 0);
-  mug.position.set(tableW / 2 - 0.38, tableTop, 0.12);
+  mug.position.set(tableW / 2 - 0.6, tableTop, 0.12);
   mug.rotation.y = -0.35;
   scene.add(mug);
   const puffTex = texture(12, 12, (c) => {
@@ -354,13 +354,18 @@ export function buildRoom(layout: Layout, makeCanvas: MakeCanvas): Room {
       puff.material.opacity = Math.sin(t * Math.PI) * 0.34 * Math.min(1, lit);
     });
 
-  // The cat sits where it can see both you and the TV: beside the table, or in
-  // front of it on a phone.
-  const cat = buildCat({ mesh, mat, texture, keep, speckle, rnd });
-  const tall = layout.name === "tall";
-  cat.group.scale.setScalar(tall ? 1 : 1.28);
-  cat.group.position.set(tall ? -0.5 : -2.24, 0, tall ? 1.05 : 0.42);
-  cat.group.rotation.y = tall ? 0.45 : 0.85;
+  // The cat naps by the warm TV, or on the floor in front of it on a phone,
+  // where the end of the table is out of view.
+  const cat = buildCat({ mesh, mat, texture, keep, speckle, rnd }, layout.name === "tall" ? 0.42 : 0.12);
+  if (layout.name === "tall") {
+    cat.group.position.set(-0.42, 0, 0.98);
+    cat.group.scale.setScalar(1.15);
+    cat.group.rotation.y = 0.25;
+  } else {
+    cat.group.position.set(-1.78, tableTop, 0);
+    cat.group.scale.setScalar(0.98);
+    cat.group.rotation.y = 0.3;
+  }
   scene.add(cat.group);
 
   // The picture is the only lamp in the room. The spot lights the set and the

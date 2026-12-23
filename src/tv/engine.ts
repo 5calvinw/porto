@@ -50,7 +50,6 @@ export class Engine {
   private time = 0;
   private power = 0;
   private burst = 0;
-  private glance = 0;
   private zoom: number;
   private pointer = new THREE.Vector2();
   private sway = new THREE.Vector2();
@@ -253,7 +252,8 @@ export class Engine {
       if (!down) this.pressed = null;
     }
     this.moveCamera(dt);
-    this.animateRoom(dt, lit);
+    this.room.cat.update(calm ? 1 : this.time);
+    this.room.drift(calm ? 1 : this.time, lit);
 
     const u = this.crt.uniforms;
     u.time.value = this.time % 600;
@@ -275,25 +275,6 @@ export class Engine {
     renderer.render(this.quadScene, this.quadCamera);
   }
 
-  /** The cat watches you, and turns to the TV whenever the picture changes. */
-  private animateRoom(dt: number, lit: number) {
-    const { calm } = this.o;
-    const { cat, tv } = this.room;
-    const time = calm ? 1 : this.time;
-    if (this.burst > 0) this.glance = 1.6;
-    else this.glance = Math.max(0, this.glance - dt);
-    const idle = time % 13 > 10.5;
-    const target = this.on && !calm && (this.glance > 0 || idle) ? tv.position : this.camera.position;
-    const from = cat.group.localToWorld(new THREE.Vector3(0, 0.86, 0));
-    const to = target.clone().sub(from);
-    const clamp = THREE.MathUtils.clamp;
-    let yaw = Math.atan2(to.x, to.z) - cat.group.rotation.y;
-    yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw));
-    const pitch = -Math.atan2(to.y, Math.hypot(to.x, to.z));
-    cat.update(time, lit, { yaw: clamp(yaw, -1.25, 1.25), pitch: clamp(pitch, -0.45, 0.2) }, calm ? 10 : dt);
-    this.room.drift(time, lit);
-  }
-
   private moveCamera(dt: number) {
     const { layout } = this.screen;
     const { tv, tvSize } = this.room;
@@ -313,7 +294,7 @@ export class Engine {
     const far = tall ? fit(tvSize.w * 1.12, tvSize.h * 1.5, 0.3) : fit(tvSize.w * 1.4, tvSize.h * 1.5, 0.3);
     const homeDir = new THREE.Vector3(0.1 + this.sway.x * 0.14, 0.1 + this.sway.y * 0.07, 1).normalize();
     const homePos = centre.clone().addScaledVector(homeDir, far);
-    const homeAim = centre.clone().add(new THREE.Vector3(tall ? 0 : -0.12, tall ? -0.42 : -0.2, 0));
+    const homeAim = centre.clone().add(new THREE.Vector3(tall ? 0 : -0.12, tall ? -0.62 : -0.2, 0));
 
     const near = tall
       ? fit(layout.sw * 1.06, layout.sh * 1.3, 0.1)

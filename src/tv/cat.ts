@@ -1,15 +1,16 @@
-// Calvin's cat: long blue-grey fur, amber eyes, a plume of a tail and a bell.
+// Calvin's cat: long blue-grey fur, a plume of a tail and a bell. Fast asleep.
 
 import * as THREE from "three";
 import type { Kit } from "./room";
 
 export type Cat = {
   group: THREE.Group;
-  /** Seconds since start, how lit the room is, and where to look (radians, relative to the body). */
-  update(time: number, lit: number, look: { yaw: number; pitch: number }, dt: number): void;
+  /** Breathing, and the odd ear twitch. */
+  update(time: number): void;
 };
 
-export function buildCat({ mesh, mat, texture, keep, speckle, rnd }: Kit): Cat {
+/** `tilt` turns the face up, for when the camera looks down on it. */
+export function buildCat({ mesh, mat, texture, keep, speckle, rnd }: Kit, tilt = 0): Cat {
   const furTex = (base: number[]) =>
     texture(32, 32, (c) => {
       speckle(c, 32, 32, base, 26, 0);
@@ -19,9 +20,10 @@ export function buildCat({ mesh, mat, texture, keep, speckle, rnd }: Kit): Cat {
         c.fillRect(Math.floor(rnd() * 32), Math.floor(rnd() * 32), 1, 3 + rnd() * 5);
       }
     });
-  const fur = mat(0xffffff, furTex([132, 124, 124]));
-  const pale = mat(0xffffff, furTex([150, 142, 141]));
-  const dark = mat(0xffffff, furTex([96, 89, 91]));
+  const fur = mat(0xffffff, furTex([142, 134, 133]));
+  const pale = mat(0xffffff, furTex([166, 157, 154]));
+  const coat = mat(0xffffff, furTex([112, 105, 107]));
+  const dark = mat(0xffffff, furTex([92, 86, 90]));
 
   /** Pushes vertices in and out so a smooth shape looks unbrushed. */
   const shag = <T extends THREE.BufferGeometry>(g: T, amount: number) => {
@@ -47,132 +49,105 @@ export function buildCat({ mesh, mat, texture, keep, speckle, rnd }: Kit): Cat {
 
   const group = new THREE.Group();
 
-  // Sitting, facing +z
-  const body = mesh(shag(new THREE.IcosahedronGeometry(0.36, 2), 0.14), fur, group);
-  body.scale.set(0.98, 1.02, 1.12);
-  body.position.set(0, 0.34, -0.12);
-  const chest = mesh(shag(new THREE.IcosahedronGeometry(0.25, 2), 0.16), fur, group);
-  chest.scale.set(1, 1.3, 0.9);
-  chest.position.set(0, 0.52, 0.08);
-  for (const x of [-1, 1]) {
-    mesh(shag(new THREE.CylinderGeometry(0.075, 0.07, 0.36, 6), 0.08), fur, group).position.set(x * 0.115, 0.18, 0.24);
-    const paw = mesh(new THREE.IcosahedronGeometry(0.085, 1), dark, group);
-    paw.scale.set(1, 0.6, 1.25);
-    paw.position.set(x * 0.115, 0.045, 0.29);
-    const haunch = mesh(shag(new THREE.IcosahedronGeometry(0.2, 1), 0.14), fur, group);
-    haunch.scale.set(0.8, 1, 1.15);
-    haunch.position.set(x * 0.27, 0.19, -0.08);
+  // Curled up with its face towards +z: back behind, haunch on the right, tail
+  // wrapped round the front as a pillow.
+  const body = new THREE.Group();
+  group.add(body);
+  const lump = (r: number, at: number[], scale: number[], m = coat, detail = 2, rough = 0.13) => {
+    const o = mesh(shag(new THREE.IcosahedronGeometry(r, detail), rough), m, body);
+    o.position.fromArray(at);
+    o.scale.fromArray(scale);
+    return o;
+  };
+  lump(0.36, [0.02, 0.19, -0.06], [1.16, 0.66, 0.96]);
+  lump(0.22, [0.25, 0.17, 0.12], [0.95, 0.86, 1.05]);
+  lump(0.2, [-0.26, 0.17, 0.02], [0.95, 0.84, 1.05]);
+  // Loose hair along the back and flank
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 15 - 0.5) * 2.7;
+    const high = i % 2 ? 0.3 : 0.2;
+    tuft(
+      body,
+      i % 3 ? coat : fur,
+      [Math.sin(a) * 0.33, high, -0.04 + Math.cos(a) * 0.2],
+      [Math.sin(a), -0.75, Math.cos(a) * 0.8],
+      0.11 + rnd() * 0.05,
+      0.06,
+    );
   }
-  // The ruff: overlapping rows of short hair, fullest at the front
-  for (let row = 0; row < 4; row++)
-    for (let i = 0; i < 9; i++) {
-      const a = ((i + (row % 2) * 0.5) / 8 - 0.5) * 2.8;
-      const r = 0.15 + row * 0.022;
-      tuft(
-        group,
-        (i + row) % 3 ? fur : pale,
-        [Math.sin(a) * r * 1.1, 0.74 - row * 0.075, 0.06 + Math.cos(a) * r],
-        [Math.sin(a) * 0.5, -1, Math.cos(a) * 0.42],
-        0.15 + rnd() * 0.05,
-        0.075,
-      );
-    }
-  const bell = mesh(new THREE.IcosahedronGeometry(0.036, 1), mat(0x4b4a52), group, false);
-  bell.position.set(0, 0.6, 0.31);
-  mesh(new THREE.BoxGeometry(0.024, 0.024, 0.024), mat(0xe08a94), group, false).position.set(0, 0.642, 0.3);
 
-  // Head
-  const head = new THREE.Group();
-  head.position.set(0, 0.86, 0.08);
-  group.add(head);
-  mesh(shag(new THREE.IcosahedronGeometry(0.225, 2), 0.05), fur, head).scale.set(1.24, 0.97, 0.98);
-  for (const x of [-1, 1]) {
-    const ear = new THREE.Group();
-    ear.position.set(x * 0.155, 0.15, -0.01);
-    ear.rotation.set(-0.1, x * 0.3, -x * 0.3);
-    const outer = mesh(new THREE.ConeGeometry(0.095, 0.2, 4), fur, ear);
-    outer.scale.z = 0.6;
-    outer.position.y = 0.07;
-    const inner = mesh(new THREE.ConeGeometry(0.056, 0.13, 4), mat(0x9b7f80), ear, false);
-    inner.scale.z = 0.4;
-    inner.position.set(0, 0.05, 0.04);
-    head.add(ear);
-    // Cheeks
-    for (const [y, l] of [[-0.02, 0.1], [-0.08, 0.13], [-0.13, 0.11]])
-      tuft(head, fur, [x * 0.2, y, 0.03], [x, -0.55, 0.1], l, 0.05);
-  }
-  for (const x of [-1, 1]) {
-    const puff = mesh(new THREE.IcosahedronGeometry(0.064, 1), pale, head, false);
-    puff.scale.set(1.05, 0.78, 0.8);
-    puff.position.set(x * 0.046, -0.082, 0.193);
-  }
-  const nose = mesh(new THREE.ConeGeometry(0.031, 0.036, 3), mat(0x2b2529), head, false);
-  nose.rotation.set(Math.PI, Math.PI, 0);
-  nose.position.set(0, -0.038, 0.24);
-
-  // Eyes: mostly pupil, with an amber rim and a glint of the room
-  const eyeTex = texture(16, 16, (c) => {
-    const disc = (r: number, color: string) => {
-      c.fillStyle = color;
-      for (let y = 0; y < 16; y++)
-        for (let x = 0; x < 16; x++) if (Math.hypot(x - 7.5, y - 7.5) < r) c.fillRect(x, y, 1, 1);
-    };
-    disc(8, "#2a2427");
-    disc(7.2, "#e3a83e");
-    disc(5.7, "#0c0b0e");
-    c.fillStyle = "#ffffff";
-    c.fillRect(8, 3, 3, 3);
-  });
-  const eyeMat = keep(new THREE.MeshBasicMaterial({ map: eyeTex, alphaTest: 0.5 }));
-  const eyes = [-1, 1].map((x) => {
-    const eye = new THREE.Mesh(keep(new THREE.PlaneGeometry(0.108, 0.108)), eyeMat);
-    eye.position.set(x * 0.098, 0.022, 0.213);
-    eye.rotation.set(-0.06, x * 0.34, 0);
-    head.add(eye);
-    return eye;
-  });
-
-  const whiskerMat = keep(new THREE.LineBasicMaterial({ color: 0xffffff }));
-  const whiskers: number[] = [];
-  for (const x of [-1, 1])
-    for (const d of [-0.03, 0.03]) whiskers.push(x * 0.09, -0.08, 0.215, x * 0.33, -0.09 + d * 1.8, 0.2);
-  const whiskerGeo = keep(new THREE.BufferGeometry());
-  whiskerGeo.setAttribute("position", new THREE.Float32BufferAttribute(whiskers, 3));
-  head.add(new THREE.LineSegments(whiskerGeo, whiskerMat));
-
-  // Tail: a chain of shaggy clumps, thickest past the middle
-  const tail = new THREE.Group();
-  tail.position.set(-0.16, 0.1, -0.38);
-  group.add(tail);
+  // Tail: a chain of shaggy clumps from the right hip round to the chin
   const curve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0, 0, 0),
-    new THREE.Vector3(-0.28, 0.0, -0.02),
-    new THREE.Vector3(-0.47, 0.03, 0.2),
-    new THREE.Vector3(-0.46, 0.06, 0.46),
+    new THREE.Vector3(0.44, 0.09, -0.02),
+    new THREE.Vector3(0.42, 0.085, 0.24),
+    new THREE.Vector3(0.2, 0.08, 0.4),
+    new THREE.Vector3(-0.06, 0.075, 0.43),
+    new THREE.Vector3(-0.3, 0.07, 0.36),
   ]);
-  for (let i = 0; i < 7; i++) {
-    const t = i / 6;
-    const clump = mesh(shag(new THREE.IcosahedronGeometry(0.075 + Math.sin(t * 2.5) * 0.06, 1), 0.3), i > 4 ? pale : fur, tail);
+  for (let i = 0; i < 10; i++) {
+    const t = i / 9;
+    const clump = mesh(shag(new THREE.IcosahedronGeometry(0.062 + Math.sin(t * 2.6) * 0.03, 1), 0.3), i > 7 ? fur : dark, group);
     clump.position.copy(curve.getPoint(t));
   }
 
-  let yaw = 0;
-  let pitch = 0;
+  // Head, resting on the tail and tipped to one side
+  const head = new THREE.Group();
+  head.position.set(-0.12, 0.27, 0.3);
+  head.rotation.set(0.04 - tilt, 0.1, 0.17);
+  head.scale.setScalar(1.24);
+  group.add(head);
+  mesh(shag(new THREE.IcosahedronGeometry(0.175, 2), 0.05), fur, head).scale.set(1.24, 0.92, 0.95);
+  const ears = [-1, 1].map((x) => {
+    const ear = new THREE.Group();
+    ear.position.set(x * 0.122, 0.112, -0.02);
+    ear.rotation.set(-0.15, x * 0.3, -x * 0.36);
+    const outer = mesh(new THREE.ConeGeometry(0.08, 0.19, 4), coat, ear);
+    outer.scale.z = 0.6;
+    outer.position.y = 0.05;
+    const inner = mesh(new THREE.ConeGeometry(0.05, 0.13, 4), mat(0xb98c8a), ear, false);
+    inner.scale.z = 0.4;
+    inner.position.set(0, 0.036, 0.032);
+    head.add(ear);
+    for (const [y, l] of [[-0.01, 0.08], [-0.06, 0.1], [-0.1, 0.085]])
+      tuft(head, fur, [x * 0.16, y, 0.02], [x, -0.6, 0.1], l, 0.04);
+    return ear;
+  });
+  for (const x of [-1, 1]) {
+    const puff = mesh(new THREE.IcosahedronGeometry(0.05, 1), pale, head, false);
+    puff.scale.set(1.05, 0.76, 0.8);
+    puff.position.set(x * 0.036, -0.066, 0.15);
+  }
+  const nose = mesh(new THREE.ConeGeometry(0.03, 0.034, 3), mat(0x2b2529), head, false);
+  nose.rotation.set(Math.PI, Math.PI, 0);
+  nose.position.set(0, -0.032, 0.187);
+
+  // Closed eyes: two soft downward curves
+  const lidTex = texture(12, 8, (c) => {
+    c.fillStyle = "#17131a";
+    [[0, 1], [1, 2], [2, 3], [3, 4], [4, 4], [5, 5], [6, 5], [7, 4], [8, 4], [9, 3], [10, 2], [11, 1]].forEach(([x, y]) =>
+      c.fillRect(x, y, 1, 3),
+    );
+  });
+  const lidMat = keep(new THREE.MeshBasicMaterial({ map: lidTex, alphaTest: 0.5 }));
+  for (const x of [-1, 1]) {
+    const lid = new THREE.Mesh(keep(new THREE.PlaneGeometry(0.108, 0.075)), lidMat);
+    lid.position.set(x * 0.086, 0.012, 0.176);
+    lid.rotation.set(-0.05, x * 0.36, 0);
+    head.add(lid);
+  }
+
+  const bell = mesh(new THREE.IcosahedronGeometry(0.03, 1), mat(0x4b4a52), group, false);
+  bell.position.set(0.12, 0.175, 0.4);
+  mesh(new THREE.BoxGeometry(0.02, 0.02, 0.02), mat(0xe08a94), group, false).position.set(0.112, 0.21, 0.385);
+
   return {
     group,
-    update(time, lit, look, dt) {
-      const k = 1 - Math.exp(-4.5 * dt);
-      yaw += (look.yaw - yaw) * k;
-      pitch += (look.pitch - pitch) * k;
-      head.rotation.set(pitch, yaw, Math.sin(time * 0.43) * 0.05);
-      tail.rotation.y = Math.sin(time * 1.3) * 0.13;
-      chest.scale.y = 1.3 + Math.sin(time * 1.9) * 0.018;
-      const beat = time % 5.3;
-      const lid = beat < 0.16 ? 0.08 : 1;
-      for (const eye of eyes) eye.scale.y = lid;
-      // Cat eyes hold on to a little light after the screen goes dark.
-      eyeMat.color.setScalar(Math.min(1, 0.1 + lit * 0.85));
-      whiskerMat.color.setScalar(Math.min(0.3, lit * 0.24));
+    update(time) {
+      const breath = Math.sin(time * 1.5);
+      body.scale.set(1 + breath * 0.008, 1 + breath * 0.035, 1 + breath * 0.008);
+      head.position.y = 0.27 + breath * 0.004;
+      const beat = time % 7.4;
+      ears[1].rotation.x = -0.15 - (beat < 0.3 ? Math.sin((beat / 0.3) * Math.PI * 2) * 0.35 : 0);
     },
   };
 }
