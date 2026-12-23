@@ -6,7 +6,7 @@ export const me = {
   banner: { src: "/me/stage.webp", w: 1200, h: 299, alt: "Calvin presenting LaporPak on stage" } as Photo,
   portrait: { src: "/me/portrait.webp", w: 560, h: 700, alt: "Calvin wearing glasses and headphones" } as Photo,
   name: "Calvin Wu",
-  bio: "Computer science student @ BINUS University. I aspire to be a FDE in the future, currently I am interning as a Frontend Engineer while also taking up leadership or product manager roles in competitions on the side. My current focus is building with AI, and sometimes for AI.",
+  bio: "Computer science student @ BINUS University. I aspire to be a Forward Deployed Engineer (FDE). Currently, I'm interning as a Frontend Engineer while also taking up leadership or product manager roles in competitions on the side. My current focus is building with AI, and sometimes for AI.",
   facts: [
     ["Based in", "Jakarta, Indonesia"],
     ["Studying", "Computer Science, BINUS University, Sep 2024 to Oct 2028 (expected)"],
