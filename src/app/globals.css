@@ -94,60 +94,8 @@ button {
   padding: 0;
 }
 
-.remote {
+html:not([data-mode]) .controls {
   display: none;
-}
-
-html:not([data-mode]) .controls,
-html:not([data-mode]) .remote {
-  display: none;
-}
-
-@media (pointer: coarse) {
-  .remote {
-    position: fixed;
-    z-index: 1;
-    left: 50%;
-    bottom: max(1rem, env(safe-area-inset-bottom));
-    transform: translateX(-50%);
-    display: flex;
-    gap: 2px;
-    border-radius: 14px;
-    overflow: hidden;
-  }
-
-  .remote button {
-    display: grid;
-    place-items: center;
-    min-width: 72px;
-    height: 52px;
-    padding: 0 1.25rem;
-    border: 0;
-    background: #2b2a2e;
-    font-weight: 650;
-    touch-action: manipulation;
-    -webkit-tap-highlight-color: transparent;
-  }
-
-  .remote button:active {
-    background: var(--text);
-    color: #19191a;
-  }
-}
-
-/* Phone on its side: the set needs the full height, so the remote moves over. */
-@media (pointer: coarse) and (max-height: 520px) and (orientation: landscape) {
-  .remote {
-    left: auto;
-    right: max(0.75rem, env(safe-area-inset-right));
-    bottom: 50%;
-    transform: translateY(50%);
-    flex-direction: column;
-  }
-
-  .remote button {
-    padding: 0 0.75rem;
-  }
 }
 
 /* Text version. Also what everyone gets without JavaScript or WebGL. */

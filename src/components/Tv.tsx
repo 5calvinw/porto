@@ -255,31 +255,8 @@ export function Tv({ fonts }: { fonts: Fonts }) {
           {mode === "tv" ? "Text version" : "Back to the TV"}
         </button>
       </div>
-      {mode === "tv" && (
-        <>
-          <canvas key={layoutName} ref={canvasRef} className="tv" aria-hidden="true" />
-          <div className="remote" role="group" aria-label="Remote">
-            <button type="button" onClick={() => press("prev")} aria-label="Previous channel">
-              <Icon d="M15 5 7 12l8 7z" />
-            </button>
-            <button type="button" onClick={() => press("menu")}>
-              {parentOf(pathname).label}
-            </button>
-            <button type="button" onClick={() => press("next")} aria-label="Next channel">
-              <Icon d="m9 5 8 7-8 7z" />
-            </button>
-          </div>
-        </>
-      )}
+      {mode === "tv" && <canvas key={layoutName} ref={canvasRef} className="tv" aria-hidden="true" />}
     </>
-  );
-}
-
-function Icon({ d }: { d: string }) {
-  return (
-    <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true">
-      <path d={d} />
-    </svg>
   );
 }
 

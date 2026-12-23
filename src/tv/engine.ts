@@ -294,13 +294,12 @@ export class Engine {
     const far = tall ? fit(tvSize.w * 1.12, tvSize.h * 1.5, 0.3) : fit(tvSize.w * 1.4, tvSize.h * 1.5, 0.3);
     const homeDir = new THREE.Vector3(0.1 + this.sway.x * 0.14, 0.1 + this.sway.y * 0.07, 1).normalize();
     const homePos = centre.clone().addScaledVector(homeDir, far);
-    const homeAim = centre.clone().add(new THREE.Vector3(tall ? 0 : -0.12, tall ? -0.62 : -0.2, 0));
+    const homeAim = centre.clone().add(new THREE.Vector3(tall ? 0 : -0.12, tall ? -0.45 : -0.2, 0));
 
     const near = tall
       ? fit(layout.sw * 1.06, layout.sh * 1.3, 0.1)
       : fit(layout.sw * 1.1, layout.sh * (layout.name === "short" ? 1.05 : 1.09), 0.1);
-    // On a phone, sit the glass a little high to leave room for the remote.
-    const drop = tall ? -0.16 : layout.name === "short" ? 0 : -0.05;
+    const drop = layout.name === "wide" ? -0.05 : 0;
     const readAim = tv.localToWorld(new THREE.Vector3(0, drop, 0));
     const readPos = tv.localToWorld(new THREE.Vector3(this.sway.x * 0.1, drop + this.sway.y * 0.06, near));
 
