@@ -24,22 +24,28 @@ export function Tv({ fonts }: { fonts: Fonts }) {
   const [layoutName, setLayoutName] = useState<Layout["name"] | null>(null);
   const [soundOn, setSoundOn] = useState(false);
 
+  const changePicture = useCallback((href: string) => {
+    const previous = pathRef.current;
+    if (previous === href) return;
+    pathRef.current = href;
+    engineRef.current?.setPath(href);
+    soundRef.current?.play(channelOf(previous) === channelOf(href) ? "press" : "tune");
+  }, []);
+
   const go = useCallback(
     (href: string) => {
       if (!href.startsWith("/")) {
-        soundRef.current?.click();
+        soundRef.current?.play("press");
         if (href.startsWith("mailto:")) window.location.href = href;
         else window.open(href, "_blank", "noopener");
         return;
       }
       if (href === pathRef.current) return;
       // Change the picture now; the document catches up behind it.
-      pathRef.current = href;
-      engineRef.current?.setPath(href);
-      soundRef.current?.click();
+      changePicture(href);
       router.push(href, { scroll: false });
     },
-    [router],
+    [router, changePicture],
   );
 
   const back = useCallback(() => {
@@ -51,13 +57,13 @@ export function Tv({ fonts }: { fonts: Fonts }) {
   const power = useCallback(() => {
     const engine = engineRef.current;
     if (!engine) return;
-    soundRef.current?.click();
     engine.setPower(!engine.on);
     soundRef.current?.setRunning(engine.on);
+    soundRef.current?.play(engine.on ? "on" : "off");
   }, []);
 
   const toggleSound = useCallback(() => {
-    setSoundOn(soundRef.current?.toggle(engineRef.current?.on ?? false) ?? false);
+    soundRef.current?.toggle();
   }, []);
 
   const press = useCallback(
@@ -66,9 +72,9 @@ export function Tv({ fonts }: { fonts: Fonts }) {
       if (!engine) return;
       engine.press(id);
       if (id === "power") return power();
-      soundRef.current?.click();
       if (id === "sound") return toggleSound();
       if (!engine.on) return power();
+      if (id === "menu" && pathRef.current === "/") return soundRef.current?.play("press");
       if (id === "menu") back();
       else tune(id === "next" ? 1 : -1);
     },
@@ -77,12 +83,11 @@ export function Tv({ fonts }: { fonts: Fonts }) {
 
   // Browser back and forward, and links followed from the document.
   useEffect(() => {
-    pathRef.current = pathname;
-    engineRef.current?.setPath(pathname);
-  }, [pathname]);
+    changePicture(pathname);
+  }, [pathname, changePicture]);
 
   useEffect(() => {
-    const sound = (soundRef.current = new Sound());
+    const sound = (soundRef.current = new Sound(setSoundOn));
     const pick = () => setLayoutName(pickLayout(window.innerWidth, window.innerHeight).name);
     pick();
     window.addEventListener("resize", pick);
@@ -157,7 +162,9 @@ export function Tv({ fonts }: { fonts: Fonts }) {
       };
       raf = requestAnimationFrame(loop);
 
-      const stopInput = bindPointer(canvas, engine, { go, back, tune, press, power });
+      const stopInput = bindPointer(canvas, engine, {
+        go, back, tune, press, power, tick: () => soundRef.current?.play("tick"),
+      });
       cleanup = () => {
         stopInput();
         window.removeEventListener("resize", resize);
@@ -187,8 +194,10 @@ export function Tv({ fonts }: { fonts: Fonts }) {
         return;
       }
       const move = (d: number) => {
-        if (screen.isList) screen.select(d);
-        else screen.scrollBy(d * 110 * screen.layout.u);
+        if (!screen.isList) return screen.scrollBy(d * 110 * screen.layout.u);
+        const before = screen.selected;
+        screen.select(d);
+        if (screen.selected !== before) soundRef.current?.play("tick");
       };
       const page = screen.layout.h * 0.6;
       switch (e.key) {
@@ -217,6 +226,7 @@ export function Tv({ fonts }: { fonts: Fonts }) {
       const engine = engineRef.current;
       const href = (e.target as HTMLElement).getAttribute?.("href");
       if (!engine || !href || !(e.target as HTMLElement).matches(":focus-visible")) return;
+      if (engine.screen.selected !== href) soundRef.current?.play("tick");
       engine.screen.selected = href;
       engine.screen.reveal();
       engine.invalidate();
@@ -233,7 +243,7 @@ export function Tv({ fonts }: { fonts: Fonts }) {
     const next = mode === "tv" ? "text" : "tv";
     setMode(next);
     setModeState(next);
-    soundRef.current?.setRunning(next === "tv" && (engineRef.current?.on ?? false));
+    if (next === "text") soundRef.current?.setRunning(false);
     window.scrollTo(0, 0);
   };
 
@@ -280,6 +290,7 @@ type Actions = {
   tune: (step: number) => void;
   press: (id: ButtonId) => void;
   power: () => void;
+  tick: () => void;
 };
 
 /** Mouse and touch: tap to open, drag to scroll, swipe sideways to change channel. */
@@ -320,6 +331,7 @@ function bindPointer(canvas: HTMLCanvasElement, engine: Engine, actions: Actions
       const hit = engine.hit(x, y);
       const region = hit.kind === "glass" ? hit.region : undefined;
       canvas.style.cursor = region || hit.kind === "button" || !engine.on ? "pointer" : "";
+      if (region && region.href !== screen.selected && e.pointerType === "mouse") actions.tick();
       highlight(region?.href ?? null);
       return;
     }

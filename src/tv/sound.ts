@@ -1,77 +1,117 @@
-// A recorded click and a faint hum. Silent until the visitor turns sound on.
+// One mono recording, decoded once on opt-in. Offsets and lengths are in seconds.
+const cues = {
+  on: [0, 0.72],
+  tick: [0.8, 0.09],
+  press: [1.05, 0.16],
+  tune: [1.4, 0.37],
+  off: [1.99, 0.46],
+} as const;
+const roomStart = 2.5; // The last two seconds loop while the set is on.
+
+// Fade interrupted sounds over a few milliseconds to avoid clicks at the cut.
+function voice(ctx: AudioContext, buffer: AudioBuffer) {
+  const source = ctx.createBufferSource();
+  source.buffer = buffer;
+  const gain = ctx.createGain();
+  source.connect(gain).connect(ctx.destination);
+  return {
+    source,
+    stop() {
+      gain.gain.setTargetAtTime(0, ctx.currentTime, 0.003);
+      source.stop(ctx.currentTime + 0.02);
+    },
+  };
+}
 
 export class Sound {
-  on = false;
+  private enabled = false;
+  private running = false;
   private ctx?: AudioContext;
-  private hum?: GainNode;
-  private sample?: Promise<{ buffer: AudioBuffer; start: number }>;
-  private lastClick = 0;
+  private buffer?: AudioBuffer;
+  private room?: ReturnType<typeof voice>;
+  private effect?: ReturnType<typeof voice>;
 
-  toggle(running: boolean) {
-    this.on = !this.on;
-    if (this.on) this.start();
-    this.setRunning(running);
-    if (this.on) this.click();
-    return this.on;
+  constructor(private onChange: (enabled: boolean) => void) {
+    document.addEventListener("visibilitychange", this.sync);
   }
 
-  /** The mains hum while the set is on. */
+  toggle() {
+    if (!this.ctx) {
+      try {
+        this.ctx = new AudioContext();
+      } catch {
+        return;
+      }
+      void this.load(this.ctx);
+    }
+    this.enabled = !this.enabled;
+    this.onChange(this.enabled);
+    this.sync();
+    if (this.enabled) {
+      void this.ctx.resume().catch(() => {});
+      this.play("press");
+    }
+  }
+
+  private async load(ctx: AudioContext) {
+    try {
+      const response = await fetch("/sounds/tv.wav");
+      if (!response.ok) throw new Error("TV audio unavailable");
+      const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
+      if (ctx !== this.ctx) return;
+      this.buffer = buffer;
+      this.sync();
+      this.play("press");
+    } catch {
+      if (ctx !== this.ctx) return;
+      this.enabled = false;
+      this.onChange(false);
+      void ctx.close();
+      this.ctx = undefined;
+    }
+  }
+
   setRunning(running: boolean) {
-    if (!this.ctx || !this.hum) return;
-    this.hum.gain.setTargetAtTime(this.on && running ? 0.012 : 0, this.ctx.currentTime, 0.08);
+    this.running = running;
+    this.sync();
   }
 
-  click() {
-    const { ctx, sample } = this;
-    if (!this.on || !ctx || !sample) return;
-    // One press can both push a button and change the channel: click once.
-    const now = performance.now();
-    if (now - this.lastClick < 60) return;
-    this.lastClick = now;
-    sample.then(
-      ({ buffer, start }) => {
-        if (ctx.state === "closed") return;
-        const source = ctx.createBufferSource();
-        source.buffer = buffer;
-        const gain = ctx.createGain();
-        gain.gain.value = 2.2;
-        source.connect(gain).connect(ctx.destination);
-        source.start(0, start);
-      },
-      () => {},
-    );
+  private sync = () => {
+    const { ctx, buffer } = this;
+    if (!this.enabled || !this.running || document.hidden) {
+      this.effect?.stop();
+      this.room?.stop();
+      this.room = undefined;
+    } else if (ctx && buffer && !this.room) {
+      this.room = voice(ctx, buffer);
+      const { source } = this.room;
+      source.loop = true;
+      source.loopStart = roomStart;
+      source.loopEnd = buffer.duration;
+      source.start(0, roomStart);
+    }
+  };
+
+  play(cue: keyof typeof cues) {
+    const { ctx, buffer } = this;
+    if (!this.enabled || document.hidden || !ctx || !buffer) return;
+    if (!this.running && cue !== "off") return;
+    // A fast pass across a list shouldn't chatter or cut a channel change short.
+    if (cue === "tick" && this.effect) return;
+
+    this.effect?.stop();
+    this.effect = voice(ctx, buffer);
+    const { source } = this.effect;
+    if (cue === "tick" || cue === "tune") source.playbackRate.value = 0.96 + Math.random() * 0.08;
+    source.onended = () => {
+      if (this.effect?.source === source) this.effect = undefined;
+    };
+    source.start(0, ...cues[cue]);
   }
 
   dispose() {
+    document.removeEventListener("visibilitychange", this.sync);
     void this.ctx?.close();
     this.ctx = undefined;
   }
-
-  private start() {
-    if (this.ctx) return void this.ctx.resume();
-    const ctx = (this.ctx = new AudioContext());
-    this.sample = fetch("/sounds/click.mp3")
-      .then((r) => r.arrayBuffer())
-      .then((data) => ctx.decodeAudioData(data))
-      .then((buffer) => ({ buffer, start: onset(buffer) }));
-    this.hum = ctx.createGain();
-    this.hum.gain.value = 0;
-    this.hum.connect(ctx.destination);
-    for (const f of [60, 120, 180]) {
-      const o = ctx.createOscillator();
-      o.type = "triangle";
-      o.frequency.value = f;
-      o.connect(this.hum);
-      o.start();
-    }
-  }
-}
-
-/** The recording opens with silence; starting there would make clicks feel late. */
-function onset(buffer: AudioBuffer) {
-  const data = buffer.getChannelData(0);
-  let peak = 0;
-  for (const v of data) peak = Math.max(peak, Math.abs(v));
-  const first = data.findIndex((v) => Math.abs(v) > peak * 0.05);
-  return Math.max(0, first / buffer.sampleRate - 0.004);
 }
